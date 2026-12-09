@@ -307,7 +307,18 @@ export async function findPersonByEmail(
     const entry = byEmail.docs[0]
     return { uid: entry.id, ...entry.data() } as SocialUser
   }
-  return null
+
+  // Fall back to a light name search across the community list.
+  const everyone = await dbApi.getDocs(
+    dbApi.query(dbApi.collection(db, 'users'), dbApi.limit(100)),
+  )
+  const match = everyone.docs
+    .map((entry: any) => ({ uid: entry.id, ...entry.data() }) as SocialUser)
+    .find(
+      (person: SocialUser) =>
+        person.uid !== account.uid && person.name.toLowerCase().includes(normalized),
+    )
+  return match ?? null
 }
 
 export async function setFollowing(
