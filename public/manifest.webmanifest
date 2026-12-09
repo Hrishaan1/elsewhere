@@ -1,0 +1,56 @@
+{
+  "id": "/",
+  "name": "Elsewhere — There's more out there.",
+  "short_name": "Elsewhere",
+  "description": "A field guide to a life with more in it. Discover small adventures, save the ones that spark something, and collect stories.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#f5efe3",
+  "theme_color": "#f5efe3",
+  "lang": "en",
+  "categories": ["lifestyle", "travel", "education"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Discover",
+      "short_name": "Discover",
+      "description": "Find your next small adventure",
+      "url": "/#/discover",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "My Quests",
+      "short_name": "Quests",
+      "description": "Your saved and active quests",
+      "url": "/#/quests"
+    },
+    {
+      "name": "Progress",
+      "short_name": "Progress",
+      "description": "See your field record",
+      "url": "/#/progress"
+    }
+  ]
+}
