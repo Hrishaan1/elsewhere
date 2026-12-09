@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
 import { InviteModal } from '../components/InviteModal'
 import { MessageThreadModal } from '../components/MessageThreadModal'
@@ -280,11 +281,18 @@ export function Community() {
               return (
                 <article key={item.id} className="paper-card p-4">
                   <div className="flex gap-3">
-                    <Avatar name={item.name} color={item.avatarColor} size="sm" />
+                    <Link to={`/people/${item.uid}`} aria-label={`View ${item.name}'s profile`}>
+                      <Avatar name={item.name} color={item.avatarColor} size="sm" />
+                    </Link>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-[12.5px] font-bold text-forest">{item.name}</p>
+                          <Link
+                            to={`/people/${item.uid}`}
+                            className="block truncate text-[12.5px] font-bold text-forest hover:underline"
+                          >
+                            {item.name}
+                          </Link>
                           <p className="text-[10px] text-muted">completed a quest</p>
                         </div>
                         <span className="shrink-0 text-[9.5px] font-semibold text-muted/70">
@@ -398,9 +406,19 @@ export function Community() {
 
             {searchStatus === 'found' && searchResult && (
               <div className="mt-3 flex items-center gap-3 rounded-[14px] border border-forest/15 bg-sage-soft/35 p-3">
-                <Avatar name={searchResult.name} color={searchResult.avatarColor} size="sm" />
+                <Link
+                  to={`/people/${searchResult.uid}`}
+                  aria-label={`View ${searchResult.name}'s profile`}
+                >
+                  <Avatar name={searchResult.name} color={searchResult.avatarColor} size="sm" />
+                </Link>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-bold text-forest">{searchResult.name}</p>
+                  <Link
+                    to={`/people/${searchResult.uid}`}
+                    className="block truncate text-xs font-bold text-forest hover:underline"
+                  >
+                    {searchResult.name}
+                  </Link>
                   <p className="truncate text-[10px] text-muted">{searchResult.email}</p>
                 </div>
                 <button
@@ -437,9 +455,16 @@ export function Community() {
                     key={person.uid}
                     className="flex items-center gap-3 rounded-[16px] border border-line bg-paper/75 p-3"
                   >
-                    <Avatar name={person.name} color={person.avatarColor} />
+                    <Link to={`/people/${person.uid}`} aria-label={`View ${person.name}'s profile`}>
+                      <Avatar name={person.name} color={person.avatarColor} />
+                    </Link>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[12.5px] font-bold text-forest">{person.name}</p>
+                      <Link
+                        to={`/people/${person.uid}`}
+                        className="block truncate text-[12.5px] font-bold text-forest hover:underline"
+                      >
+                        {person.name}
+                      </Link>
                       <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[9.5px] text-muted">
                         <span>Level {person.level}</span>
                         {person.interests.slice(0, 2).map((id) => (

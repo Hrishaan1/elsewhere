@@ -21,6 +21,12 @@ export interface SocialSnapshot {
   threads: ChatThread[]
 }
 
+export interface PublicProfile {
+  user: SocialUser
+  completions: FeedCompletion[]
+  followingCount: number
+}
+
 interface FirebaseBundle {
   auth: any
   db: any
@@ -164,6 +170,40 @@ export async function loadSocialSnapshot(account: Account): Promise<SocialSnapsh
     )
 
   return { people, followingIds, feed, invites, threads }
+}
+
+/**
+ * Loads the read-only parts of another person's profile: their public user doc,
+ * the quests they have shared with the circle, and how many people they follow.
+ * Private journal data (notes, photos, unsent progress) is never fetched.
+ */
+export async function loadPublicProfile(uid: string): Promise<PublicProfile | null> {
+  const bundle = await getFirebase()
+  const { db, dbApi } = bundle
+
+  const userSnap = await dbApi.getDoc(dbApi.doc(db, 'users', uid))
+  if (!userSnap.exists()) return null
+  const user = { uid: userSnap.id, ...userSnap.data() } as SocialUser
+
+  const [completionsSnap, followingSnap] = await Promise.all([
+    dbApi.getDocs(
+      dbApi.query(
+        dbApi.collection(db, 'completions'),
+        dbApi.where('uid', '==', uid),
+        dbApi.limit(100),
+      ),
+    ),
+    dbApi.getDocs(dbApi.collection(db, 'users', uid, 'following')),
+  ])
+
+  const completions = completionsSnap.docs
+    .map((entry: any) => ({ id: entry.id, ...entry.data() }) as FeedCompletion)
+    .sort(
+      (a: FeedCompletion, b: FeedCompletion) =>
+        new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime(),
+    )
+
+  return { user, completions, followingCount: followingSnap.size }
 }
 
 export async function syncSocialProfile(

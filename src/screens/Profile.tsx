@@ -8,7 +8,6 @@ import {
   Pencil,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
   Trash2,
   UserRound,
   Users,
@@ -19,11 +18,15 @@ import { Avatar } from '../components/Avatar'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Modal } from '../components/Modal'
 import { PageHeader, SectionHeading } from '../components/PageHeader'
-import { QuestArt } from '../components/QuestArt'
+import {
+  ProfileAchievementsCard,
+  ProfileHero,
+  ProfileHistoryCard,
+  ProfileInterestsCard,
+} from '../components/ProfilePanels'
 import { SignInCard } from '../components/SignInCard'
 import { ACHIEVEMENTS } from '../data/achievements'
-import { INTEREST_MAP, INTERESTS } from '../data/interests'
-import { formatShortDate } from '../lib/levels'
+import { INTERESTS } from '../data/interests'
 import { useInstallPrompt } from '../lib/install'
 import { cn } from '../lib/utils'
 import { useAppStore } from '../store/AppStore'
@@ -83,6 +86,18 @@ export function Profile() {
     [questMap, state.completions],
   )
   const unlockedCount = Object.keys(state.achievements).length
+  const unlockedIds = Object.keys(state.achievements)
+  const quote =
+    ACHIEVEMENTS.find((achievement) => state.achievements[achievement.id])?.flavor ??
+    'There is more out there, and you are on your way.'
+  const historyItems = completed.map(({ quest, completion }) => ({
+    id: quest.id,
+    questId: quest.id,
+    title: quest.title,
+    category: quest.category,
+    completedAt: completion.completedAt,
+    quest,
+  }))
 
   function toggleInterest(id: InterestId) {
     setInterestIds((current) =>
@@ -144,162 +159,52 @@ export function Profile() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start lg:gap-9">
         <div>
-          <section className="paper-card relative overflow-hidden">
-            <div className="h-20 bg-sage-soft/75" aria-hidden="true">
-              <svg viewBox="0 0 480 90" fill="none" className="h-full w-full" preserveAspectRatio="xMidYMid slice">
-                {[0, 1, 2, 3, 4].map((index) => (
-                  <path
-                    key={index}
-                    d={`M${-25 + index * 17} 62C${76 + index * 12} ${17 - index * 3} ${155 + index * 15} ${76 - index * 4} ${250 + index * 18} ${37 + index * 2}C${341 + index * 16} ${3 - index} ${420 + index * 19} ${55 - index * 3} ${520 - index * 7} ${26 + index * 4}`}
-                    stroke="#183b2c"
-                    strokeOpacity="0.14"
-                    strokeWidth="1"
-                  />
-                ))}
-              </svg>
-            </div>
-            <div className="px-5 pb-5 sm:px-6 sm:pb-6">
-              <div className="-mt-10 flex items-end justify-between gap-3">
-                <Avatar
-                  name={state.profile.name}
-                  color={state.profile.avatarColor}
-                  size="lg"
-                  className="ring-[4px] ring-paper"
-                />
-                <button
-                  type="button"
-                  onClick={() => setEditOpen(true)}
-                  className="mb-1 inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-forest/12 bg-paper px-3.5 text-[10.5px] font-bold text-forest transition hover:bg-cream"
-                >
-                  <Pencil size={12} />
-                  Edit
-                </button>
-              </div>
-              <h2 className="mt-3 font-display text-[30px] font-semibold leading-none tracking-[-0.035em] text-forest">
-                {state.profile.name}
-              </h2>
-              <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.13em] text-sage-dark">
-                Level {levelInfo.level} · {levelInfo.title}
-              </p>
+          <ProfileHero
+            name={state.profile.name}
+            avatarColor={state.profile.avatarColor}
+            levelInfo={levelInfo}
+            totalXp={totalXp}
+            quests={completed.length}
+            badges={unlockedCount}
+            categories={new Set(completed.map(({ quest }) => quest.category)).size}
+            quote={quote}
+            action={
+              <button
+                type="button"
+                onClick={() => setEditOpen(true)}
+                className="mb-1 inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-forest/12 bg-paper px-3.5 text-[10.5px] font-bold text-forest transition hover:bg-cream"
+              >
+                <Pencil size={12} />
+                Edit
+              </button>
+            }
+          />
 
-              <div className="mt-5">
-                <div className="flex items-center justify-between text-[10px] font-semibold text-muted">
-                  <span>{totalXp} XP total</span>
-                  <span>{levelInfo.xpRemaining} XP to next</span>
-                </div>
-                <div className="progress-track mt-1.5">
-                  <div
-                    className="progress-fill"
-                    style={{ width: `${Math.max(3, levelInfo.progress * 100)}%` }}
-                  />
-                </div>
-              </div>
+          <ProfileInterestsCard
+            interests={state.interests}
+            action={
+              <button
+                type="button"
+                onClick={() => setEditOpen(true)}
+                className="flex min-h-[40px] items-center gap-1 px-1 text-[11px] font-bold text-sage-dark hover:text-forest"
+              >
+                Edit <Pencil size={11} />
+              </button>
+            }
+          />
 
-              <div className="mt-5 grid grid-cols-3 divide-x divide-line border-y border-line py-3 text-center">
-                <div>
-                  <p className="font-display text-[22px] font-semibold leading-none text-forest">{completed.length}</p>
-                  <p className="mt-1 text-[8.5px] font-bold uppercase tracking-[0.1em] text-muted">Quests</p>
-                </div>
-                <div>
-                  <p className="font-display text-[22px] font-semibold leading-none text-forest">{unlockedCount}</p>
-                  <p className="mt-1 text-[8.5px] font-bold uppercase tracking-[0.1em] text-muted">Badges</p>
-                </div>
-                <div>
-                  <p className="font-display text-[22px] font-semibold leading-none text-forest">
-                    {new Set(completed.map(({ quest }) => quest.category)).size}
-                  </p>
-                  <p className="mt-1 text-[8.5px] font-bold uppercase tracking-[0.1em] text-muted">Categories</p>
-                </div>
-              </div>
-
-              <div className="mt-4 flex items-start gap-2.5 rounded-[14px] border border-forest/10 bg-cream/40 p-3">
-                <Sparkles size={13} className="mt-0.5 shrink-0 text-terracotta" />
-                <p className="text-[10.5px] leading-relaxed text-forest/65">
-                  “{ACHIEVEMENTS.find((achievement) => state.achievements[achievement.id])?.flavor ?? 'There is more out there, and you are on your way.'}”
-                </p>
-              </div>
-            </div>
-          </section>
-
-          <section className="mt-6">
-            <SectionHeading
-              eyebrow="Your compass"
-              title="Interests"
-              action={
-                <button
-                  type="button"
-                  onClick={() => setEditOpen(true)}
-                  className="flex min-h-[40px] items-center gap-1 px-1 text-[11px] font-bold text-sage-dark hover:text-forest"
-                >
-                  Edit <Pencil size={11} />
-                </button>
-              }
-            />
-            <div className="paper-card p-4">
-              <div className="flex flex-wrap gap-1.5">
-                {state.interests.length > 0 ? (
-                  state.interests.map((id) => {
-                    const interest = INTEREST_MAP[id]
-                    const Icon = interest.icon
-                    return (
-                      <span
-                        key={id}
-                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10.5px] font-bold"
-                        style={{
-                          backgroundColor: interest.bg,
-                          borderColor: `${interest.ink}22`,
-                          color: interest.ink,
-                        }}
-                      >
-                        <Icon size={12} />
-                        {interest.label}
-                      </span>
-                    )
-                  })
-                ) : (
-                  <p className="text-[11px] text-muted">No interests selected yet.</p>
-                )}
-              </div>
-            </div>
-          </section>
-
-          <section className="mt-6">
-            <SectionHeading
-              eyebrow="A small record"
-              title="Completed history"
-              action={
-                <Link
-                  to="/quests?tab=completed"
-                  className="flex min-h-[40px] items-center gap-1 px-1 text-[11px] font-bold text-sage-dark hover:text-forest"
-                >
-                  All <ArrowRight size={12} />
-                </Link>
-              }
-            />
-            {completed.length > 0 ? (
-              <div className="space-y-2">
-                {completed.slice(0, 4).map(({ quest, completion }) => (
-                  <button
-                    key={quest.id}
-                    type="button"
-                    onClick={() => openQuest(quest.id)}
-                    className="flex w-full items-center gap-2.5 rounded-[14px] border border-forest/10 bg-paper/60 p-2 text-left transition hover:bg-paper"
-                  >
-                    <QuestArt quest={quest} className="h-10 w-10 shrink-0 overflow-hidden rounded-[9px]" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[11.5px] font-bold text-forest">{quest.title}</span>
-                      <span className="mt-0.5 block text-[9px] text-muted">{formatShortDate(completion.completedAt)}</span>
-                    </span>
-                    <ChevronRight size={13} className="shrink-0 text-forest/25" />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="paper-card-flat px-4 py-5 text-center text-[11px] text-muted">
-                Complete a quest to begin your history.
-              </div>
-            )}
-          </section>
+          <ProfileHistoryCard
+            items={historyItems}
+            action={
+              <Link
+                to="/quests?tab=completed"
+                className="flex min-h-[40px] items-center gap-1 px-1 text-[11px] font-bold text-sage-dark hover:text-forest"
+              >
+                All <ArrowRight size={12} />
+              </Link>
+            }
+            onOpen={openQuest}
+          />
         </div>
 
         <div className="space-y-6">
@@ -425,52 +330,17 @@ export function Profile() {
             </div>
           </section>
 
-          <section>
-            <SectionHeading eyebrow="The collection" title="Achievements" />
-            <div className="paper-card p-4">
-              <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ede2c9] text-[#5c4921]">
-                  <Sparkles size={19} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-forest">
-                    {unlockedCount} of {ACHIEVEMENTS.length} unlocked
-                  </p>
-                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-forest/10">
-                    <div
-                      className="h-full rounded-full bg-terracotta/70 transition-all duration-700"
-                      style={{ width: `${(unlockedCount / ACHIEVEMENTS.length) * 100}%` }}
-                    />
-                  </div>
-                </div>
-                <Link
-                  to="/progress"
-                  className="flex min-h-[40px] items-center gap-1 rounded-full border border-line px-3 text-[10px] font-bold text-forest hover:bg-cream"
-                >
-                  View <ArrowRight size={11} />
-                </Link>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {ACHIEVEMENTS.map((achievement) => {
-                  const Icon = achievement.icon
-                  const unlocked = Boolean(state.achievements[achievement.id])
-                  return (
-                    <span
-                      key={achievement.id}
-                      className={cn(
-                        'flex h-10 w-10 items-center justify-center rounded-full',
-                        !unlocked && 'opacity-30 grayscale',
-                      )}
-                      style={{ backgroundColor: achievement.accent, color: achievement.ink }}
-                      title={`${achievement.title}: ${unlocked ? 'Unlocked' : achievement.description}`}
-                    >
-                      <Icon size={16} strokeWidth={1.8} />
-                    </span>
-                  )
-                })}
-              </div>
-            </div>
-          </section>
+          <ProfileAchievementsCard
+            unlockedIds={unlockedIds}
+            action={
+              <Link
+                to="/progress"
+                className="flex min-h-[40px] items-center gap-1 rounded-full border border-line px-3 text-[10px] font-bold text-forest hover:bg-cream"
+              >
+                View <ArrowRight size={11} />
+              </Link>
+            }
+          />
 
           <div className="px-1 text-[9.5px] leading-relaxed text-muted/55">
             <p className="flex items-center gap-1.5 font-semibold uppercase tracking-[0.12em]">

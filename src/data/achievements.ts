@@ -112,3 +112,19 @@ export function eligibleAchievementIds(quests: Quest[], completedQuestIds: strin
     (achievement) => achievementProgress(achievement, quests, completedQuestIds).complete,
   ).map((achievement) => achievement.id)
 }
+
+/**
+ * Public profiles only know the shared completions (and their categories),
+ * not the full local quest records. This derives earned achievements from
+ * those categories so their badge display matches their shared stats.
+ */
+export function achievementIdsFromCompletions(
+  completions: Array<{ questCategory: InterestId }>,
+): string[] {
+  return ACHIEVEMENTS.filter((achievement) => {
+    const matching = completions.filter(
+      (completion) => !achievement.category || completion.questCategory === achievement.category,
+    )
+    return matching.length >= achievement.target
+  }).map((achievement) => achievement.id)
+}

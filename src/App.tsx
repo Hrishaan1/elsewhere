@@ -8,6 +8,7 @@ import { MyQuests } from './screens/MyQuests'
 import { Onboarding } from './screens/Onboarding'
 import { Profile } from './screens/Profile'
 import { Progress } from './screens/Progress'
+import { PublicProfile } from './screens/PublicProfile'
 import { AppStoreProvider, useAppStore } from './store/AppStore'
 import { SocialProvider, useSocial } from './store/SocialContext'
 import { ToastProvider } from './store/ToastContext'
@@ -45,6 +46,7 @@ function AppRoutes() {
         <Route path="/progress" element={<Progress />} />
         <Route path="/community" element={<Community />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/people/:uid" element={<PublicProfile />} />
         <Route path="*" element={<Navigate to="/discover" replace />} />
       </Route>
     </Routes>

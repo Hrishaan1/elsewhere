@@ -15,6 +15,7 @@ import {
   ensureThread,
   findPersonByEmail,
   loadMessages,
+  loadPublicProfile,
   loadSocialSnapshot,
   postMessage,
   publishCompletion,
@@ -25,6 +26,7 @@ import {
   subscribeToGoogleAuth,
   syncSocialProfile,
   type SocialSnapshot,
+  type PublicProfile,
 } from '../lib/social'
 import { useAppStore } from './AppStore'
 import type { Account, InterestId } from '../types'
@@ -64,6 +66,7 @@ interface SocialContextValue {
     questXp: number
     note?: string
   }) => Promise<void>
+  getPublicProfile: (uid: string) => Promise<PublicProfile | null>
 }
 
 const SocialContext = createContext<SocialContextValue | null>(null)
@@ -254,6 +257,12 @@ export function SocialProvider({ children }: { children: ReactNode }) {
   const followingIds = snapshot?.followingIds ?? []
   const invites = snapshot?.invites ?? []
 
+  const getPublicProfile = useCallback(async (uid: string) => {
+    const current = accountRef.current
+    if (!current || !uid) return null
+    return loadPublicProfile(uid)
+  }, [])
+
   const value = useMemo<SocialContextValue>(
     () => ({
       configured: isFirebaseConfigured,
@@ -281,6 +290,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       fetchMessages,
       sendMessage,
       publish,
+      getPublicProfile,
     }),
     [
       account,
@@ -300,6 +310,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       fetchMessages,
       sendMessage,
       publish,
+      getPublicProfile,
     ],
   )
 
