@@ -33,6 +33,9 @@
 html {
   background: var(--color-cream);
   scroll-behavior: smooth;
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
@@ -72,6 +75,15 @@ button {
 button:not(:disabled),
 a {
   touch-action: manipulation;
+}
+
+/* Keep iOS from zooming the page when a field receives focus. */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }
 
 :focus-visible {
