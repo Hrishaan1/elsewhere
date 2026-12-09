@@ -54,7 +54,10 @@ The app is designed to run with or without Firebase.
 ### 3. Create Firestore
 
 1. Go to **Firestore Database** and create a database.
-2. Open the **Rules** tab, paste the contents of `firestore.rules`, and publish.
+2. Open the **Rules** tab, paste the contents of `firestore.rules`, and publish — or deploy the checked-in rules:
+   ```bash
+   firebase deploy --only firestore:rules --project your-project-id
+   ```
 3. The rules keep profiles readable to signed-in people, let each person write only their own data, let invite recipients respond, and keep message threads limited to their participants.
 
 ### 4. Add environment variables
@@ -118,7 +121,7 @@ The production service worker is enabled automatically in Vercel builds, so the 
 - `src/data` — seeded quests, interests, achievements, and demo circle data
 - `src/lib` — XP/level math, formatting, image compression, install prompt, Firebase/social client
 - `public` — PWA manifest, icons, and service worker
-- `firestore.rules` — recommended Firestore security rules
+- `firestore.rules` — recommended Firestore security rules, deployable with `firebase.json`
 
 ## Notes
 

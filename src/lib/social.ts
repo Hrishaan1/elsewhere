@@ -423,14 +423,25 @@ export async function ensureThread(account: Account, other: SocialUser): Promise
   const { db, dbApi } = bundle
   const id = [account.uid, other.uid].sort().join('__')
   const ref = dbApi.doc(db, 'threads', id)
-  const snap = await dbApi.getDoc(ref)
-  if (!snap.exists()) {
-    await dbApi.setDoc(ref, {
-      participantIds: [account.uid, other.uid],
-      participantNames: { [account.uid]: account.name, [other.uid]: other.name },
-      createdAt: new Date().toISOString(),
-      lastMessageAt: new Date().toISOString(),
-    })
+  let exists = false
+  try {
+    const snap = await dbApi.getDoc(ref)
+    exists = snap.exists()
+  } catch {
+    // Rules deny reads of threads that do not exist yet, so treat that as "new".
+    exists = false
+  }
+  if (!exists) {
+    await dbApi.setDoc(
+      ref,
+      {
+        participantIds: [account.uid, other.uid],
+        participantNames: { [account.uid]: account.name, [other.uid]: other.name },
+        createdAt: new Date().toISOString(),
+        lastMessageAt: new Date().toISOString(),
+      },
+      { merge: true },
+    )
   }
   return id
 }
