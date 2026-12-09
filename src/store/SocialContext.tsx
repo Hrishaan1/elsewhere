@@ -12,14 +12,12 @@ import { isFirebaseConfigured } from '../lib/firebase'
 import {
   accountFromFirebaseUser,
   createChallengeInvite,
-  demoAccount,
   ensureThread,
   findPersonByEmail,
   loadMessages,
   loadSocialSnapshot,
   postMessage,
   publishCompletion,
-  resetDemoSocial,
   respondToChallengeInvite,
   setFollowing,
   signInWithGoogle,
@@ -36,7 +34,6 @@ interface SocialContextValue {
   configured: boolean
   authReady: boolean
   account?: Account
-  isDemo: boolean
   loading: boolean
   people: SocialUser[]
   followingIds: string[]
@@ -47,7 +44,6 @@ interface SocialContextValue {
   threads: SocialSnapshot['threads']
   isFollowing: (uid: string) => boolean
   signInWithGoogle: () => Promise<{ ok: boolean; error?: string }>
-  useDemoAccount: (email?: string) => void
   signOut: () => Promise<void>
   refresh: () => void
   toggleFollow: (person: SocialUser) => Promise<void>
@@ -68,7 +64,6 @@ interface SocialContextValue {
     questXp: number
     note?: string
   }) => Promise<void>
-  resetSocial: () => void
 }
 
 const SocialContext = createContext<SocialContextValue | null>(null)
@@ -82,12 +77,7 @@ const EMPTY_SNAPSHOT: SocialSnapshot = {
 }
 
 export function SocialProvider({ children }: { children: ReactNode }) {
-  const {
-    state,
-    totalXp,
-    linkAccount,
-    unlinkAccount,
-  } = useAppStore()
+  const { state, totalXp, linkAccount, unlinkAccount } = useAppStore()
   const account = state.account
   const accountRef = useRef<Account | undefined>(account)
   accountRef.current = account
@@ -107,15 +97,12 @@ export function SocialProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     return subscribeToGoogleAuth((next) => {
-      setAuthReady(true)
       if (next) {
-        const setN = accountRef.current?.uid !== next.uid
-        linkAccount(next, { setName: setN })
-        return
-      }
-      if (accountRef.current?.provider === 'google') {
+        linkAccount(next)
+      } else if (accountRef.current) {
         unlinkAccount()
       }
+      setAuthReady(true)
     })
   }, [linkAccount, unlinkAccount])
 
@@ -144,7 +131,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
   }, [account, reloadKey])
 
   useEffect(() => {
-    if (!account || account.provider === 'demo') return
+    if (!account) return
     const timer = window.setTimeout(() => {
       syncSocialProfile(account, {
         name: state.profile.name,
@@ -161,12 +148,12 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       return {
         ok: false,
         error:
-          'Google sign-in needs Firebase keys. Use the demo account for now, or add the VITE_FIREBASE_* variables.',
+          'Google sign-in needs Firebase keys. Add the VITE_FIREBASE_* environment variables to enable it.',
       }
     }
     try {
       const next = await signInWithGoogle()
-      linkAccount(next, { setName: accountRef.current?.uid !== next.uid })
+      linkAccount(next)
       return { ok: true }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Google sign-in did not complete.'
@@ -179,16 +166,8 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     }
   }, [linkAccount])
 
-  const useDemo = useCallback(
-    (email?: string) => {
-      const next = demoAccount(email)
-      linkAccount(next, { setName: true })
-    },
-    [linkAccount],
-  )
-
   const signOut = useCallback(async () => {
-    if (accountRef.current?.provider === 'google') {
+    if (accountRef.current) {
       await signOutOfGoogle().catch(() => undefined)
     }
     unlinkAccount()
@@ -272,11 +251,6 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     [],
   )
 
-  const resetSocial = useCallback(() => {
-    resetDemoSocial()
-    refresh()
-  }, [refresh])
-
   const followingIds = snapshot?.followingIds ?? []
   const invites = snapshot?.invites ?? []
 
@@ -285,7 +259,6 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       configured: isFirebaseConfigured,
       authReady,
       account,
-      isDemo: account?.provider === 'demo',
       loading,
       people: snapshot?.people ?? [],
       followingIds,
@@ -298,7 +271,6 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       threads: snapshot?.threads ?? [],
       isFollowing: (uid: string) => followingIds.includes(uid),
       signInWithGoogle: signIn,
-      useDemoAccount: useDemo,
       signOut,
       refresh,
       toggleFollow,
@@ -309,7 +281,6 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       fetchMessages,
       sendMessage,
       publish,
-      resetSocial,
     }),
     [
       account,
@@ -320,7 +291,6 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       snapshot,
       signIn,
       signOut,
-      useDemo,
       refresh,
       toggleFollow,
       findPerson,
@@ -330,7 +300,6 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       fetchMessages,
       sendMessage,
       publish,
-      resetSocial,
     ],
   )
 

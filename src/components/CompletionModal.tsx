@@ -115,7 +115,7 @@ export function CompletionModal() {
     setResult(completion)
     setStage('celebrate')
     setSubmitting(false)
-    if (account?.provider === 'google') {
+    if (account) {
       void publish({
         questId: quest.id,
         questTitle: quest.title,
@@ -290,7 +290,7 @@ export function CompletionModal() {
               <Sparkles size={14} className="text-terracotta" />
               +{result?.xpEarned ?? quest.xp} XP
             </div>
-            {account?.provider === 'google' && (
+            {account && (
               <p className="mt-2 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-muted/70">
                 Shared with your community
               </p>

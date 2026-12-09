@@ -1,4 +1,5 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { LogoMark } from './components/Brand'
 import { AppShell } from './components/AppShell'
 import { Community } from './screens/Community'
 import { CreateQuest } from './screens/CreateQuest'
@@ -8,12 +9,28 @@ import { Onboarding } from './screens/Onboarding'
 import { Profile } from './screens/Profile'
 import { Progress } from './screens/Progress'
 import { AppStoreProvider, useAppStore } from './store/AppStore'
-import { SocialProvider } from './store/SocialContext'
+import { SocialProvider, useSocial } from './store/SocialContext'
 import { ToastProvider } from './store/ToastContext'
 import { UIProvider } from './store/UIContext'
 
+function AppLoading() {
+  return (
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-3 bg-cream">
+      <LogoMark className="h-11 w-11 animate-pulse" />
+      <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted">Elsewhere</p>
+    </div>
+  )
+}
+
 function AppRoutes() {
   const { state } = useAppStore()
+  const { authReady } = useSocial()
+
+  // Wait for Firebase to restore (or rule out) a session so a returning account
+  // never flashes onboarding before its own journal is loaded.
+  if (!authReady) {
+    return <AppLoading />
+  }
 
   if (!state.hasOnboarded) {
     return <Onboarding />

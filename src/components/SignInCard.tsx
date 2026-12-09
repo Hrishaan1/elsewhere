@@ -1,4 +1,4 @@
-import { AlertCircle, Loader2, LogIn, Sparkles } from 'lucide-react'
+import { AlertCircle, Loader2, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { useSocial } from '../store/SocialContext'
 
@@ -34,7 +34,7 @@ export function SignInCard({
   description?: string
   compact?: boolean
 }) {
-  const { configured, signInWithGoogle, useDemoAccount, account } = useSocial()
+  const { configured, signInWithGoogle, account } = useSocial()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -65,19 +65,10 @@ export function SignInCard({
           type="button"
           className="flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-[14px] border border-forest/15 bg-paper px-4 text-[13px] font-bold text-forest shadow-sm transition hover:bg-cream disabled:cursor-not-allowed disabled:opacity-60"
           onClick={handleGoogle}
-          disabled={busy}
+          disabled={busy || !configured}
         >
           {busy ? <Loader2 size={16} className="animate-spin" /> : <GoogleGlyph />}
           Continue with Google
-        </button>
-        <button
-          type="button"
-          className="btn-secondary min-h-[44px] w-full text-[12px]"
-          onClick={() => useDemoAccount()}
-          disabled={busy}
-        >
-          <LogIn size={15} />
-          Try the demo account
         </button>
       </div>
 
@@ -85,7 +76,7 @@ export function SignInCard({
         <p className="mt-3 flex items-start gap-1.5 rounded-[12px] border border-terracotta/20 bg-terracotta/[0.07] px-3 py-2 text-[10.5px] leading-relaxed text-[#8e4d36]">
           <AlertCircle size={13} className="mt-0.5 shrink-0" />
           Google sign-in is not configured in this build. Add the VITE_FIREBASE_* environment
-          variables, or explore the demo circle with the local account.
+          variables to enable the community circle. Your private journal still works on this device.
         </p>
       )}
       {error && <p className="form-error mt-2">{error}</p>}

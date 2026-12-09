@@ -9,13 +9,12 @@ import {
   type ReactNode,
 } from 'react'
 import { eligibleAchievementIds } from '../data/achievements'
-import { SEED_QUESTS, SEEDED_COMPLETION_IDS } from '../data/quests'
+import { SEED_QUESTS } from '../data/quests'
 import { getLevelInfo } from '../lib/levels'
 import type {
   Account,
   ActiveQuest,
   AppState,
-  Completion,
   CompletionInput,
   CompletionResult,
   InterestId,
@@ -24,63 +23,71 @@ import type {
   Quest,
 } from '../types'
 
-const STORAGE_KEY = 'elsewhere.state.v1'
-const STATE_VERSION = 1
-
-function daysAgo(days: number): string {
-  return new Date(Date.now() - days * 86_400_000).toISOString()
-}
+const STATE_VERSION = 2
+const GUEST_STORAGE_KEY = 'elsewhere.state.v2.guest'
+const ACCOUNT_STORAGE_PREFIX = 'elsewhere.state.v2.account.'
+const LEGACY_STORAGE_KEYS = ['elsewhere.state.v1', 'elsewhere.social.v1']
+const DEFAULT_PROFILE_NAME = 'Wanderer'
+const DEFAULT_AVATAR_COLOR = '#6f8f74'
 
 function createInitialState(): AppState {
-  const completions: Completion[] = SEEDED_COMPLETION_IDS.map((questId, index) => ({
-    questId,
-    completedAt: daysAgo([2, 5, 9][index] ?? 10),
-    mood: index === 1 ? 'spark' : index === 2 ? 'worth-it' : undefined,
-    note:
-      index === 0
-        ? 'The smallest exhibit had the best story — a letter written on the back of a train ticket.'
-        : index === 1
-          ? 'I had no idea how much texture could change a whole meal.'
-          : 'Still thinking about it, which feels like a good sign.',
-  }))
-
+  // A brand-new journal is genuinely empty. The shared quest catalogue is
+  // content, not progress, so it is never written into a person's state.
   return {
     version: STATE_VERSION,
     hasOnboarded: false,
-    profile: {
-      name: 'Maya',
-      avatarColor: '#6f8f74',
-    },
+    profile: { name: DEFAULT_PROFILE_NAME, avatarColor: DEFAULT_AVATAR_COLOR },
     interests: [],
     motivations: [],
     savedQuestIds: [],
     activeQuests: [],
-    completions,
+    completions: [],
     createdQuests: [],
     skippedQuestIds: [],
-    achievements: {
-      'first-steps': completions[0]?.completedAt ?? new Date().toISOString(),
-    },
+    achievements: {},
   }
 }
 
-function loadState(): AppState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return createInitialState()
-    const parsed = JSON.parse(raw) as Partial<AppState>
-    if (parsed.version !== STATE_VERSION) return createInitialState()
+function storageKeyFor(account?: Account): string {
+  return account ? `${ACCOUNT_STORAGE_PREFIX}${account.uid}` : GUEST_STORAGE_KEY
+}
 
-    const initial = createInitialState()
-    return {
-      ...initial,
-      ...parsed,
-      profile: { ...initial.profile, ...parsed.profile },
-      achievements: parsed.achievements ?? {},
-    }
-  } catch {
-    return createInitialState()
+function normalizeState(parsed: Partial<AppState>): AppState {
+  const initial = createInitialState()
+  return {
+    ...initial,
+    ...parsed,
+    version: STATE_VERSION,
+    hasOnboarded: Boolean(parsed.hasOnboarded),
+    profile: { ...initial.profile, ...parsed.profile },
+    interests: parsed.interests ?? [],
+    motivations: parsed.motivations ?? [],
+    savedQuestIds: parsed.savedQuestIds ?? [],
+    activeQuests: parsed.activeQuests ?? [],
+    completions: parsed.completions ?? [],
+    createdQuests: parsed.createdQuests ?? [],
+    skippedQuestIds: parsed.skippedQuestIds ?? [],
+    achievements: parsed.achievements ?? {},
   }
+}
+
+function readScopedState(account?: Account): AppState | null {
+  try {
+    const raw = localStorage.getItem(storageKeyFor(account))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<AppState>
+    if (parsed.version !== STATE_VERSION) return null
+    const normalized = normalizeState(parsed)
+    return account ? { ...normalized, account } : { ...normalized, account: undefined }
+  } catch {
+    return null
+  }
+}
+
+function loadState(account?: Account): AppState {
+  const stored = readScopedState(account)
+  const base = stored ?? createInitialState()
+  return account ? { ...base, account } : { ...base, account: undefined }
 }
 
 export interface CreateQuestInput {
@@ -126,9 +133,9 @@ interface AppStoreContextValue {
   deleteCreatedQuest: (questId: string) => void
   updateProfile: (profile: Partial<Profile>) => void
   updateInterests: (interests: InterestId[]) => void
-  linkAccount: (account: Account, options?: { setName?: boolean }) => void
+  linkAccount: (account: Account) => void
   unlinkAccount: () => void
-  resetDemo: () => void
+  resetProgress: () => void
 }
 
 const AppStoreContext = createContext<AppStoreContextValue | null>(null)
@@ -138,9 +145,23 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const stateRef = useRef(state)
   stateRef.current = state
 
+  // The previous release shipped a demo journal. Clear its keys once so no
+  // seeded progress can leak into a real account or a fresh install.
+  useEffect(() => {
+    for (const key of LEGACY_STORAGE_KEYS) {
+      try {
+        localStorage.removeItem(key)
+      } catch {
+        // Ignore storage errors while tidying up.
+      }
+    }
+  }, [])
+
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+      // Progress is scoped to the signed-in account so two Google accounts on
+      // the same device never share a journal. Signed-out use gets its own key.
+      localStorage.setItem(storageKeyFor(state.account), JSON.stringify(state))
     } catch {
       // A full browser storage should never prevent the app from working.
       console.warn('Elsewhere could not save to local storage.')
@@ -379,36 +400,67 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [commit],
   )
 
-  const linkAccount = useCallback(
-    (account: Account, options?: { setName?: boolean }) => {
-      commit((current) => ({
-        ...current,
+  const linkAccount = useCallback((account: Account) => {
+    const stored = readScopedState(account)
+    setState((current) => {
+      // Re-auth callbacks for the same person should refresh the profile
+      // details without discarding progress that is still being written.
+      if (current.account?.uid === account.uid) {
+        return { ...current, account }
+      }
+      if (stored) {
+        return { ...stored, account }
+      }
+
+      // A first-time account starts at zero. Onboarding choices already made on
+      // this device are carried over so the person is not asked twice.
+      const base = createInitialState()
+      const inheritOnboarding = !current.account ? current : null
+      return {
+        ...base,
         account,
-        profile: options?.setName
-          ? { ...current.profile, name: account.name }
-          : current.profile,
-      }))
-    },
-    [commit],
-  )
+        hasOnboarded: inheritOnboarding?.hasOnboarded ?? false,
+        interests: inheritOnboarding?.interests ?? [],
+        motivations: inheritOnboarding?.motivations ?? [],
+        profile: {
+          name: account.name || base.profile.name,
+          avatarColor: current.profile.avatarColor || base.profile.avatarColor,
+        },
+      }
+    })
+  }, [])
 
   const unlinkAccount = useCallback(() => {
-    commit((current) => {
-      const { account: _account, ...rest } = current
-      return rest
+    setState((current) => {
+      const guest = readScopedState()
+      if (guest?.hasOnboarded) return guest
+      if (current.hasOnboarded) {
+        // Signing out should not drop the person back into onboarding. Keep the
+        // device-level choices, but start a clean signed-out journal.
+        const base = createInitialState()
+        return {
+          ...base,
+          hasOnboarded: true,
+          interests: current.interests,
+          motivations: current.motivations,
+          profile: { ...base.profile, avatarColor: current.profile.avatarColor },
+        }
+      }
+      return guest ?? createInitialState()
     })
-  }, [commit])
-
-  const resetDemo = useCallback(() => {
-    try {
-      localStorage.removeItem(STORAGE_KEY)
-    } catch {
-      // Ignore storage errors while resetting.
-    }
-    const next = createInitialState()
-    setState(next)
-    stateRef.current = next
   }, [])
+
+  const resetProgress = useCallback(() => {
+    commit((current) => ({
+      ...current,
+      savedQuestIds: [],
+      activeQuests: [],
+      completions: [],
+      createdQuests: [],
+      skippedQuestIds: [],
+      achievements: {},
+    }))
+  }, [commit])
 
   const allQuests = useMemo(() => getAllQuests(state), [state])
   const totalXp = useMemo(() => getTotalXp(state), [state])
@@ -435,7 +487,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       updateInterests,
       linkAccount,
       unlinkAccount,
-      resetDemo,
+      resetProgress,
     }),
     [
       state,
@@ -457,7 +509,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       updateInterests,
       linkAccount,
       unlinkAccount,
-      resetDemo,
+      resetProgress,
     ],
   )
 

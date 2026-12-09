@@ -4,7 +4,7 @@
 
 A field guide to a life with more in it. Elsewhere turns curiosity into small, real-world quests you can save, accept, and actually finish — then share with the people you follow.
 
-This is a complete, mobile-first PWA: React, TypeScript, Vite, Tailwind CSS, Lucide icons, and LocalStorage for private progress. Google sign-in, a following feed, challenge invites, and messages are powered by Firebase Auth and Firestore when Firebase keys are configured. Without keys, the app still runs with a local demo circle — no account required.
+This is a complete, mobile-first PWA: React, TypeScript, Vite, Tailwind CSS, Lucide icons, and LocalStorage for private progress. Google sign-in, a following feed, challenge invites, and messages are powered by Firebase Auth and Firestore when Firebase keys are configured. Without keys, the private journal still works locally; the community circle is simply unavailable.
 
 ## Run it
 
@@ -81,14 +81,23 @@ Restart the dev server after changing env values.
 
 For Vercel, add the same variables under **Project → Settings → Environment Variables** and redeploy. They are build-time values, so a redeploy is required after changing them.
 
-### Demo mode
+### Starting from zero
 
-If the variables are missing, the app shows a clear note instead of failing. You can still explore the seeded demo circle (Noor, June, Elias, Priya, Sam) with local invites, follows, and messages. Private progress, notes, and photos always stay in LocalStorage; only social data is synced when a real Google account is used.
+Every new journal starts completely empty: no demo profile, no pre-completed quests, no XP, and no badges. The curated quest catalogue in Discover is shared content, not saved progress, so it is always available to browse. Progress is scoped to whichever account is signed in on this device:
+
+- A guest journal is stored under `elsewhere.state.v2.guest`.
+- A Google account's journal is stored under `elsewhere.state.v2.account.<uid>`.
+
+Signing in with a new Google account starts at zero. Signing out and back in with the same account restores that account's own saved quests, completions, and XP. A different Google account on the same device gets a separate journal.
+
+### Without Firebase
+
+If the variables are missing, the app shows a clear note instead of failing. The private journal, quest catalogue, and completions all work locally. Google sign-in, the following feed, challenge invites, and messages need Firebase.
 
 ### Implementation notes
 
 - The Firebase SDK is loaded from the official `gstatic.com` ES module CDN at runtime, so the static Vite build has no extra bundle dependency. Google sign-in and social features need a network connection; the rest of the quest loop works offline.
-- Demo social data is keyed by `elsewhere.social.v1`. Reset demo data in Profile clears both local progress and the demo circle.
+- Private progress is stored per account on the device. Only the social parts of the app (profile, level, interests, shared completions, invites, and messages) are written to Firestore.
 - Social code lives in `src/lib/social.ts` and `src/store/SocialContext.tsx`.
 
 ## Deploy to Vercel
@@ -118,14 +127,15 @@ The production service worker is enabled automatically in Vercel builds, so the 
 - `src/screens` — onboarding, discover, community, my quests, create, progress, profile
 - `src/components` — shell, navigation, quest artwork, modals, sign-in card, invite and message modals
 - `src/store` — LocalStorage app state, social context, toasts, and global UI state
-- `src/data` — seeded quests, interests, achievements, and demo circle data
+- `src/data` — curated quest catalogue, interests, and achievements
 - `src/lib` — XP/level math, formatting, image compression, install prompt, Firebase/social client
 - `public` — PWA manifest, icons, and service worker
 - `firestore.rules` — recommended Firestore security rules, deployable with `firebase.json`
 
 ## Notes
 
-- Local data key: `elsewhere.state.v1`. Demo social key: `elsewhere.social.v1`. The Profile screen can reset both.
+- Guest data key: `elsewhere.state.v2.guest`. Account data key: `elsewhere.state.v2.account.<uid>`. The Profile screen can reset the current account's progress.
+- The old demo keys (`elsewhere.state.v1` and `elsewhere.social.v1`) are cleared on first load so seeded journals cannot leak into a real account.
 - The service worker is registered only in production builds and caches the app shell for offline use.
 - Routing uses `HashRouter` so the build can be hosted as static files or wrapped with Capacitor later without server rewrites.
 - Photos are compressed to a small JPEG on the device before being stored. They are never uploaded — only the quest title, category, XP, and optional reflection text are shared.

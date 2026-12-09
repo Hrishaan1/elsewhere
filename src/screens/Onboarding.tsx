@@ -85,7 +85,7 @@ function WelcomeArt() {
 
 export function Onboarding() {
   const { finishOnboarding } = useAppStore()
-  const { account, signOut, isDemo } = useSocial()
+  const { account, signOut } = useSocial()
   const navigate = useNavigate()
   const [step, setStep] = useState(0)
   const [interests, setInterests] = useState<InterestId[]>([])
@@ -355,8 +355,8 @@ export function Onboarding() {
               <div className="mt-7 flex items-start gap-3 rounded-[16px] border border-forest/10 bg-sage-soft/40 p-4">
                 <LogoMark className="h-8 w-8 shrink-0" />
                 <p className="text-[11.5px] leading-relaxed text-forest/65">
-                  That&apos;s it. We&apos;ll open your journal with a little history already inside,
-                  so you can see how progress works before your first quest.
+                  That&apos;s it. Your journal starts empty, with a whole catalogue of small quests
+                  waiting in Discover for whenever you are ready.
                 </p>
               </div>
             </div>
@@ -422,9 +422,7 @@ export function Onboarding() {
                     </div>
                     <div className="mt-4 flex items-center justify-between gap-3 rounded-[13px] border border-forest/10 bg-cream/45 px-3 py-2.5">
                       <p className="text-[10.5px] leading-relaxed text-forest/65">
-                        {isDemo
-                          ? 'Demo circle: local people, invites, and messages.'
-                          : 'Your name and shared quests live in the community circle.'}
+                        Your name and shared quests live in the community circle.
                       </p>
                       <button
                         type="button"
@@ -444,14 +442,16 @@ export function Onboarding() {
                 )}
               </div>
 
-              <button
-                type="button"
-                className="mt-4 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[13px] text-[11px] font-semibold text-muted transition hover:text-forest"
-                onClick={finish}
-              >
-                <LogIn size={12} />
-                Skip for now — I can sign in later from Profile
-              </button>
+              {!account && (
+                <button
+                  type="button"
+                  className="mt-4 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[13px] text-[11px] font-semibold text-muted transition hover:text-forest"
+                  onClick={finish}
+                >
+                  <LogIn size={12} />
+                  Skip for now — I can sign in later from Profile
+                </button>
+              )}
             </div>
 
             <div className="sticky bottom-2 mx-auto mt-auto flex w-full max-w-[640px] items-center justify-between gap-4 pt-6">

@@ -57,7 +57,6 @@ export function Community() {
   const { allQuests, acceptQuest } = useAppStore()
   const {
     account,
-    isDemo,
     loading,
     people,
     followingIds,
@@ -192,7 +191,7 @@ export function Community() {
       <div className="mb-5 flex items-center gap-2.5 rounded-[15px] border border-forest/10 bg-paper/60 px-3 py-2">
         <Avatar
           name={account.name}
-          color={isDemo ? '#6f8f74' : '#52777a'}
+          color="#52777a"
           size="sm"
           className="h-8 w-8 text-[11px]"
         />
@@ -201,7 +200,7 @@ export function Community() {
           <p className="truncate text-[9.5px] text-muted">{account.email}</p>
         </div>
         <span className="shrink-0 rounded-full bg-sage-soft/70 px-2.5 py-1 text-[8.5px] font-extrabold uppercase tracking-[0.1em] text-forest/70">
-          {isDemo ? 'Demo circle' : 'Google'}
+          Google
         </span>
       </div>
 
@@ -375,7 +374,7 @@ export function Community() {
                 <input
                   id="people-search"
                   className="field !pl-9"
-                  placeholder="noor@elsewhere.app"
+                  placeholder="friend@example.com"
                   value={query}
                   onChange={(event) => {
                     setQuery(event.target.value)
@@ -417,7 +416,8 @@ export function Community() {
             {searchStatus === 'none' && (
               <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted">
                 <X size={13} className="mt-0.5 shrink-0 text-terracotta" />
-                No one found yet. In the demo circle, try “noor”, “elias”, or “priya”.
+                No one found yet. Check the spelling, or invite them to join Elsewhere and their
+                profile will appear here once they sign in.
               </p>
             )}
           </form>

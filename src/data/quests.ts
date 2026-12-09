@@ -1137,4 +1137,3 @@ export const SEED_QUESTS: Quest[] = [
   },
 ]
 
-export const SEEDED_COMPLETION_IDS = ['q-museum', 'q-first-bite', 'q-question-machine']

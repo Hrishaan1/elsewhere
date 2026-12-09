@@ -9,26 +9,9 @@ import type {
   FeedCompletion,
   SocialUser,
 } from '../types/social'
-import {
-  DEMO_CURRENT_UID,
-  DEMO_FEED,
-  DEMO_INITIAL_FOLLOWING,
-  DEMO_INITIAL_INVITES,
-  DEMO_INITIAL_MESSAGES,
-  DEMO_INITIAL_THREADS,
-  DEMO_PEOPLE,
-} from '../data/socialDemo'
 
-const DEMO_KEY = 'elsewhere.social.v1'
 const SDK_VERSION = '12.3.0'
 const SDK_BASE = `https://www.gstatic.com/firebasejs/${SDK_VERSION}`
-
-interface DemoState {
-  followingIds: string[]
-  invites: ChallengeInvite[]
-  threads: ChatThread[]
-  messages: Record<string, ChatMessage[]>
-}
 
 export interface SocialSnapshot {
   people: SocialUser[]
@@ -86,15 +69,12 @@ async function getFirebase(): Promise<FirebaseBundle> {
 
 export function accountFromFirebaseUser(user: any): Account {
   const email = String(user?.email ?? '')
-  const provider = (user?.providerData ?? []).some(
-    (entry: any) => entry?.providerId === 'google.com',
-  )
   return {
     uid: String(user?.uid ?? ''),
     email,
     name: nameFromEmail(email, user?.displayName),
     photoURL: user?.photoURL ?? undefined,
-    provider: provider || user?.providerId === 'google.com' ? 'google' : 'demo',
+    provider: 'google',
   }
 }
 
@@ -133,63 +113,7 @@ export function subscribeToGoogleAuth(callback: (account: Account | null) => voi
   }
 }
 
-function readDemo(): DemoState {
-  try {
-    const raw = localStorage.getItem(DEMO_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<DemoState>
-      return {
-        followingIds: parsed.followingIds ?? [...DEMO_INITIAL_FOLLOWING],
-        invites: parsed.invites ?? [...DEMO_INITIAL_INVITES],
-        threads: parsed.threads ?? [...DEMO_INITIAL_THREADS],
-        messages: parsed.messages ?? { ...DEMO_INITIAL_MESSAGES },
-      }
-    }
-  } catch {
-    // Fall through to the seeded demo state.
-  }
-  return {
-    followingIds: [...DEMO_INITIAL_FOLLOWING],
-    invites: [...DEMO_INITIAL_INVITES],
-    threads: [...DEMO_INITIAL_THREADS],
-    messages: { ...DEMO_INITIAL_MESSAGES },
-  }
-}
-
-function writeDemo(state: DemoState) {
-  try {
-    localStorage.setItem(DEMO_KEY, JSON.stringify(state))
-  } catch {
-    // Social interactions still work for the session without storage.
-  }
-}
-
-export function resetDemoSocial(): void {
-  try {
-    localStorage.removeItem(DEMO_KEY)
-  } catch {
-    // Ignore storage errors while resetting.
-  }
-}
-
-function demoPeopleFor(account: Account): SocialUser[] {
-  return DEMO_PEOPLE.filter((person) => person.uid !== account.uid)
-}
-
 export async function loadSocialSnapshot(account: Account): Promise<SocialSnapshot> {
-  if (account.provider === 'demo') {
-    const demo = readDemo()
-    return {
-      people: demoPeopleFor(account),
-      followingIds: demo.followingIds,
-      feed: DEMO_FEED.filter((item) => demo.followingIds.includes(item.uid)),
-      invites: demo.invites.filter(
-        (invite) => invite.toUid === account.uid || invite.fromUid === account.uid,
-      ),
-      threads: demo.threads.filter((thread) => thread.participantIds.includes(account.uid)),
-    }
-  }
-
   const bundle = await getFirebase()
   const { db, dbApi } = bundle
   const { collection, getDocs, limit, query, where } = dbApi
@@ -251,7 +175,6 @@ export async function syncSocialProfile(
     totalXp: number
   },
 ): Promise<void> {
-  if (account.provider === 'demo') return
   const bundle = await getFirebase()
   const { db, dbApi } = bundle
   const level = getLevelInfo(data.totalXp).level
@@ -282,17 +205,6 @@ export async function findPersonByEmail(
 ): Promise<SocialUser | null> {
   const normalized = value.trim().toLowerCase()
   if (!normalized) return null
-
-  if (account.provider === 'demo') {
-    return (
-      DEMO_PEOPLE.find(
-        (person) =>
-          person.uid !== account.uid &&
-          (person.email.toLowerCase() === normalized ||
-            person.name.toLowerCase().includes(normalized)),
-      ) ?? null
-    )
-  }
 
   const bundle = await getFirebase()
   const { db, dbApi } = bundle
@@ -326,14 +238,6 @@ export async function setFollowing(
   targetUid: string,
   shouldFollow: boolean,
 ): Promise<void> {
-  if (account.provider === 'demo') {
-    const demo = readDemo()
-    demo.followingIds = shouldFollow
-      ? [...new Set([...demo.followingIds, targetUid])]
-      : demo.followingIds.filter((uid) => uid !== targetUid)
-    writeDemo(demo)
-    return
-  }
   const bundle = await getFirebase()
   const { db, dbApi } = bundle
   const ref = dbApi.doc(db, 'users', account.uid, 'following', targetUid)
@@ -350,23 +254,6 @@ export async function createChallengeInvite(
   quest: { id: string; title: string },
   message: string,
 ): Promise<void> {
-  if (account.provider === 'demo') {
-    const demo = readDemo()
-    demo.invites.unshift({
-      id: `invite-${Date.now()}`,
-      fromUid: account.uid,
-      fromName: account.name,
-      toUid: target.uid,
-      toName: target.name,
-      questId: quest.id,
-      questTitle: quest.title,
-      message: message.trim() || undefined,
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-    })
-    writeDemo(demo)
-    return
-  }
   const bundle = await getFirebase()
   const { db, dbApi } = bundle
   await dbApi.addDoc(dbApi.collection(db, 'invites'), {
@@ -383,42 +270,16 @@ export async function createChallengeInvite(
 }
 
 export async function respondToChallengeInvite(
-  account: Account,
+  _account: Account,
   inviteId: string,
   status: 'accepted' | 'declined',
 ): Promise<void> {
-  if (account.provider === 'demo') {
-    const demo = readDemo()
-    demo.invites = demo.invites.map((invite) =>
-      invite.id === inviteId ? { ...invite, status } : invite,
-    )
-    writeDemo(demo)
-    return
-  }
   const bundle = await getFirebase()
   const { db, dbApi } = bundle
   await dbApi.updateDoc(dbApi.doc(db, 'invites', inviteId), { status })
 }
 
 export async function ensureThread(account: Account, other: SocialUser): Promise<string> {
-  if (account.provider === 'demo') {
-    const demo = readDemo()
-    const existing = demo.threads.find(
-      (thread) =>
-        thread.participantIds.includes(account.uid) && thread.participantIds.includes(other.uid),
-    )
-    if (existing) return existing.id
-    const id = `thread-${Date.now()}`
-    demo.threads.unshift({
-      id,
-      participantIds: [account.uid, other.uid],
-      participantNames: { [account.uid]: account.name, [other.uid]: other.name },
-      lastMessageAt: new Date().toISOString(),
-    })
-    demo.messages[id] = []
-    writeDemo(demo)
-    return id
-  }
   const bundle = await getFirebase()
   const { db, dbApi } = bundle
   const id = [account.uid, other.uid].sort().join('__')
@@ -446,10 +307,7 @@ export async function ensureThread(account: Account, other: SocialUser): Promise
   return id
 }
 
-export async function loadMessages(account: Account, threadId: string): Promise<ChatMessage[]> {
-  if (account.provider === 'demo') {
-    return readDemo().messages[threadId] ?? []
-  }
+export async function loadMessages(_account: Account, threadId: string): Promise<ChatMessage[]> {
   const bundle = await getFirebase()
   const { db, dbApi } = bundle
   const snap = await dbApi.getDocs(
@@ -470,24 +328,6 @@ export async function postMessage(
 ): Promise<void> {
   const clean = text.trim()
   if (!clean) return
-  if (account.provider === 'demo') {
-    const demo = readDemo()
-    const message: ChatMessage = {
-      id: `msg-${Date.now()}`,
-      senderUid: account.uid,
-      senderName: account.name,
-      text: clean,
-      createdAt: new Date().toISOString(),
-    }
-    demo.messages[threadId] = [...(demo.messages[threadId] ?? []), message]
-    demo.threads = demo.threads.map((thread) =>
-      thread.id === threadId
-        ? { ...thread, lastMessage: clean, lastMessageAt: message.createdAt }
-        : thread,
-    )
-    writeDemo(demo)
-    return
-  }
   const bundle = await getFirebase()
   const { db, dbApi } = bundle
   const createdAt = new Date().toISOString()
@@ -514,7 +354,7 @@ export async function publishCompletion(
     avatarColor: string
   },
 ): Promise<void> {
-  if (!account || account.provider === 'demo') return
+  if (!account) return
   const bundle = await getFirebase()
   const { db, dbApi } = bundle
   await dbApi.addDoc(dbApi.collection(db, 'completions'), {
@@ -529,13 +369,4 @@ export async function publishCompletion(
     note: input.note ?? null,
     completedAt: new Date().toISOString(),
   })
-}
-
-export function demoAccount(email = 'maya.chen@elsewhere.app'): Account {
-  return {
-    uid: DEMO_CURRENT_UID,
-    email,
-    name: nameFromEmail(email),
-    provider: 'demo',
-  }
 }

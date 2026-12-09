@@ -66,7 +66,7 @@ export interface Account {
   name: string
   email: string
   photoURL?: string
-  provider: 'google' | 'demo'
+  provider: 'google'
 }
 
 export interface AppState {

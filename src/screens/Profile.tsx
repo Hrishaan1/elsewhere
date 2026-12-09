@@ -42,9 +42,9 @@ export function Profile() {
     levelInfo,
     updateProfile,
     updateInterests,
-    resetDemo,
+    resetProgress,
   } = useAppStore()
-  const { account, signOut, resetSocial } = useSocial()
+  const { account, signOut } = useSocial()
   const { showToast } = useToast()
   const { openQuest } = useUI()
   const { canInstall, installed, promptInstall } = useInstallPrompt()
@@ -114,15 +114,14 @@ export function Profile() {
   }
 
   function handleReset() {
-    resetDemo()
-    resetSocial()
+    resetProgress()
     navigate('/discover')
-    showToast('Demo data reset. Welcome back to the beginning.')
+    showToast('Progress reset. Your journal starts fresh.')
   }
 
   async function handleSignOut() {
     await signOut()
-    showToast('Signed out. Your local progress is still here.')
+    showToast('Signed out. Sign back in with the same Google account to restore your progress.')
   }
 
   return (
@@ -326,13 +325,12 @@ export function Profile() {
                     <p className="truncate text-[10.5px] text-muted">{account.email}</p>
                   </div>
                   <span className="shrink-0 rounded-full bg-sage-soft/70 px-2.5 py-1 text-[8.5px] font-extrabold uppercase tracking-[0.1em] text-forest/70">
-                    {account.provider === 'google' ? 'Google' : 'Demo'}
+                    Google
                   </span>
                 </div>
                 <p className="mt-3 rounded-[12px] border border-forest/10 bg-cream/40 px-3 py-2 text-[10.5px] leading-relaxed text-forest/65">
-                  {account.provider === 'google'
-                    ? 'Your name, level, interests, invites, messages, and shared completions sync to the community circle.'
-                    : 'You are exploring the local demo circle. Nothing here leaves this browser.'}
+                  Your name, level, interests, invites, messages, and shared completions sync to the
+                  community circle. Private notes and photos stay on this device.
                 </p>
                 <div className="mt-3 flex gap-2">
                   <Link
@@ -356,7 +354,7 @@ export function Profile() {
               <SignInCard
                 compact
                 title="Join the circle"
-                description="Sign in with Google to follow people, swap challenges, and share the quests you finish. Your local progress stays on this device."
+                description="Sign in with Google to follow people, swap challenges, and share the quests you finish. Each account keeps its own progress on this device."
               />
             )}
           </section>
@@ -403,9 +401,9 @@ export function Profile() {
                 <div className="flex-1">
                   <p className="text-xs font-bold text-forest">Your progress stays here</p>
                   <p className="mt-0.5 text-[10px] leading-relaxed text-muted">
-                    Quests, private notes, and photo keepsakes live in this browser. No location
-                    tracking. If you sign in, only your name, level, interests, invites, messages,
-                    and shared quests sync to the community circle.
+                    Quests, private notes, and photo keepsakes live in this browser, separated for each
+                    account. If you sign in, only your name, level, interests, invites, messages, and
+                    shared quests sync to the community circle.
                   </p>
                 </div>
               </div>
@@ -419,8 +417,8 @@ export function Profile() {
                   <RotateCcw size={16} />
                 </span>
                 <span className="flex-1">
-                  <span className="block text-xs font-bold text-[#8e4d36]">Reset demo data</span>
-                  <span className="mt-0.5 block text-[10px] text-muted">Start fresh, as if you just arrived</span>
+                  <span className="block text-xs font-bold text-[#8e4d36]">Reset progress</span>
+                  <span className="mt-0.5 block text-[10px] text-muted">Clear quests, XP, and history for this account</span>
                 </span>
                 <ChevronRight size={15} className="text-forest/25" />
               </button>
@@ -575,8 +573,8 @@ export function Profile() {
         onClose={() => setResetOpen(false)}
         onConfirm={handleReset}
         title="Start from the beginning?"
-        description="This clears your saved quests, completed history, XP, created quests, and achievements from this browser. It cannot be undone."
-        confirmLabel="Reset everything"
+        description="This clears your saved quests, completed history, XP, created quests, and achievements for this account. Your profile and interests stay. Shared quests you already posted stay in the community feed. It cannot be undone."
+        confirmLabel="Reset progress"
         destructive
         icon={<Trash2 size={20} />}
       />
