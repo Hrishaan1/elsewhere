@@ -95,7 +95,7 @@ function QuestListCard({
               <button
                 type="button"
                 onClick={onRemove}
-                className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-terracotta/10 hover:text-[#91513b]"
+                className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-terracotta/10 hover:text-ember"
                 aria-label={`Remove ${quest.title} from saved quests`}
               >
                 <Trash2 size={14} />
@@ -157,7 +157,7 @@ function QuestListCard({
               <button
                 type="button"
                 onClick={onAbandon}
-                className="flex min-h-[36px] items-center justify-center gap-1 rounded-xl border border-line px-2.5 text-[10.5px] font-bold text-muted transition hover:border-terracotta/30 hover:text-[#91513b]"
+                className="flex min-h-[36px] items-center justify-center gap-1 rounded-xl border border-line px-2.5 text-[10.5px] font-bold text-muted transition hover:border-terracotta/30 hover:text-ember"
               >
                 <Undo2 size={12} />
                 Abandon
@@ -335,7 +335,7 @@ export function MyQuests() {
                   </button>
                   <button
                     type="button"
-                    className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-paper/90 text-muted backdrop-blur transition hover:bg-paper hover:text-[#91513b]"
+                    className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-paper/90 text-muted backdrop-blur transition hover:bg-paper hover:text-ember"
                     onClick={() => setConfirm({ type: 'delete', questId: quest.id })}
                     aria-label={`Delete ${quest.title}`}
                   >
