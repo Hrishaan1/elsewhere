@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Download,
   LogOut,
+  Moon,
   Palette,
   Pencil,
   RotateCcw,
@@ -28,6 +29,7 @@ import { SignInCard } from '../components/SignInCard'
 import { ACHIEVEMENTS } from '../data/achievements'
 import { INTERESTS } from '../data/interests'
 import { useInstallPrompt } from '../lib/install'
+import { setTheme, useTheme } from '../lib/theme'
 import { cn } from '../lib/utils'
 import { useAppStore } from '../store/AppStore'
 import { useSocial } from '../store/SocialContext'
@@ -51,6 +53,7 @@ export function Profile() {
   const { showToast } = useToast()
   const { openQuest } = useUI()
   const { canInstall, installed, promptInstall } = useInstallPrompt()
+  const theme = useTheme()
   const navigate = useNavigate()
 
   const [editOpen, setEditOpen] = useState(false)
@@ -282,6 +285,36 @@ export function Profile() {
                 <ChevronRight size={15} className="text-forest/30" />
               </button>
 
+              <div className="flex items-center gap-3 px-4 py-4">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sage-soft text-forest">
+                  <Moon size={16} />
+                </span>
+                <span className="flex-1">
+                  <span className="block text-xs font-bold text-forest">Dark mode</span>
+                  <span className="mt-0.5 block text-[10px] text-muted">
+                    Easier on the eyes at night
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={theme === 'dark'}
+                  aria-label="Dark mode"
+                  onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                  className={cn(
+                    'relative h-6 w-11 shrink-0 rounded-full transition-colors',
+                    theme === 'dark' ? 'bg-forest' : 'bg-forest/20',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'absolute top-0.5 h-5 w-5 rounded-full bg-paper shadow-sm transition-[left]',
+                      theme === 'dark' ? 'left-[22px]' : 'left-0.5',
+                    )}
+                  />
+                </button>
+              </div>
+
               {canInstall && !installed && (
                 <button
                   type="button"
@@ -315,14 +348,14 @@ export function Profile() {
 
               <button
                 type="button"
-                className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-[#f8eee8]"
+                className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-terracotta/10"
                 onClick={() => setResetOpen(true)}
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-terracotta/15 text-[#91513b]">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-terracotta/15 text-ember">
                   <RotateCcw size={16} />
                 </span>
                 <span className="flex-1">
-                  <span className="block text-xs font-bold text-[#8e4d36]">Reset progress</span>
+                  <span className="block text-xs font-bold text-ember">Reset progress</span>
                   <span className="mt-0.5 block text-[10px] text-muted">Clear quests, XP, and history for this account</span>
                 </span>
                 <ChevronRight size={15} className="text-forest/25" />
