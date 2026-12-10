@@ -299,8 +299,8 @@ export function CompletionModal() {
 
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
             {result && result.newLevel > result.previousLevel && (
-              <div className="mb-4 rounded-[17px] border border-terracotta/20 bg-[#f4e6d8] p-4 text-center">
-                <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-[#91513b]">
+              <div className="mb-4 rounded-[17px] border border-terracotta/20 bg-terracotta/10 p-4 text-center">
+                <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-ember">
                   Level up
                 </p>
                 <p className="mt-1 font-display text-[24px] font-semibold text-forest">
