@@ -88,7 +88,7 @@ export function QuestDetailModal() {
 
         <div className="px-5 pb-5 pt-4 sm:px-7 sm:pb-7">
           {quest.isCreated && (
-            <p className="mb-2 inline-flex items-center rounded-full border border-terracotta/25 bg-terracotta/10 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.13em] text-[#91513b]">
+            <p className="mb-2 inline-flex items-center rounded-full border border-terracotta/25 bg-terracotta/10 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.13em] text-ember">
               Your private quest
             </p>
           )}
@@ -138,7 +138,7 @@ export function QuestDetailModal() {
           </section>
 
           {quest.tips.length > 0 && (
-            <section className="mt-6 rounded-[17px] border border-forest/10 bg-[#f2ecd9]/65 p-4">
+            <section className="mt-6 rounded-[17px] border border-forest/10 bg-sand/65 p-4">
               <h3 className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.15em] text-forest/65">
                 <Lightbulb size={14} />
                 A little field wisdom

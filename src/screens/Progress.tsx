@@ -63,7 +63,7 @@ export function Progress() {
         description="A record of what you have noticed, tried, and collected. Not a score to chase."
       />
 
-      <section className="relative mb-6 overflow-hidden rounded-[26px] bg-forest p-5 text-cream shadow-[0_16px_44px_rgba(24,59,44,0.16)] sm:mb-8 sm:p-7">
+      <section className="forest-panel relative mb-6 overflow-hidden rounded-[26px] bg-forest p-5 text-cream shadow-[0_16px_44px_rgba(24,59,44,0.16)] sm:mb-8 sm:p-7">
         <svg
           viewBox="0 0 900 320"
           fill="none"
@@ -319,8 +319,10 @@ export function Progress() {
                         unlockedAt ? '' : 'grayscale'
                       }`}
                       style={{
-                        backgroundColor: unlockedAt ? achievement.accent : '#ebe7dc',
-                        color: unlockedAt ? achievement.ink : '#9b9d92',
+                        backgroundColor: unlockedAt
+                          ? achievement.accent
+                          : 'var(--color-locked)',
+                        color: unlockedAt ? achievement.ink : 'var(--color-locked-ink)',
                       }}
                     >
                       <Icon size={19} strokeWidth={1.7} />
@@ -365,8 +367,8 @@ export function Progress() {
               )
             })}
           </div>
-          <div className="mt-4 flex items-start gap-3 rounded-[16px] border border-forest/10 bg-[#f2ecd9]/60 p-4">
-            <Trophy size={16} className="mt-0.5 shrink-0 text-[#8c713d]" />
+          <div className="mt-4 flex items-start gap-3 rounded-[16px] border border-forest/10 bg-sand/60 p-4">
+            <Trophy size={16} className="mt-0.5 shrink-0 text-gold" />
             <p className="text-[11px] leading-relaxed text-forest/65">
               Achievements unlock quietly as you go. There is no streak to protect and no timer
               running — your pace is the right one.
