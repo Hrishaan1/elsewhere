@@ -201,13 +201,13 @@ export function Discover() {
       >
         <span className="relative flex h-10 w-10 shrink-0 items-center justify-center">
           <svg viewBox="0 0 40 40" className="absolute inset-0 h-10 w-10 -rotate-90" aria-hidden="true">
-            <circle cx="20" cy="20" r="16.5" fill="none" stroke="rgba(24,59,44,0.09)" strokeWidth="2.5" />
+            <circle cx="20" cy="20" r="16.5" fill="none" stroke="var(--color-line)" strokeWidth="2.5" />
             <circle
               cx="20"
               cy="20"
               r="16.5"
               fill="none"
-              stroke="#4f6f57"
+              stroke="var(--color-sage-dark)"
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeDasharray={`${Math.max(2, levelInfo.progress * 103.7)} 103.7`}
