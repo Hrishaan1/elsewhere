@@ -237,7 +237,7 @@ export function Community() {
                 <span
                   className={cn(
                     'flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[8px] font-extrabold',
-                    active ? 'bg-cream/20 text-cream' : 'bg-terracotta/15 text-[#8e4d36]',
+                    active ? 'bg-cream/20 text-cream' : 'bg-terracotta/15 text-ember',
                   )}
                 >
                   {badge}
