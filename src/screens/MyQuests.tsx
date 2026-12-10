@@ -355,7 +355,7 @@ export function MyQuests() {
             type="button"
             role="tab"
             aria-selected={activeTab === tab.id}
-            aria-controls={`quest-panel-${tab.id}`}
+            aria-controls="quest-panel"
             className="segmented-item"
             data-active={activeTab === tab.id}
             onClick={() => setTab(tab.id)}
@@ -374,7 +374,7 @@ export function MyQuests() {
       </div>
 
       <div
-        id={`quest-panel-${activeTab}`}
+        id="quest-panel"
         role="tabpanel"
         aria-label={`${activeTab} quests`}
         className="mx-auto max-w-[820px]"

@@ -214,11 +214,18 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     [refresh],
   )
 
-  const startThread = useCallback(async (person: SocialUser) => {
-    const current = accountRef.current
-    if (!current) throw new Error('Sign in to send a message.')
-    return ensureThread(current, person)
-  }, [])
+  const startThread = useCallback(
+    async (person: SocialUser) => {
+      const current = accountRef.current
+      if (!current) throw new Error('Sign in to send a message.')
+      const threadId = await ensureThread(current, person)
+      // Add the new thread to the snapshot so the conversation shows the
+      // person's name and appears in the Messages tab straight away.
+      refresh()
+      return threadId
+    },
+    [refresh],
+  )
 
   const fetchMessages = useCallback(async (threadId: string) => {
     const current = accountRef.current
