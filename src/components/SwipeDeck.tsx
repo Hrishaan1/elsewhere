@@ -119,11 +119,11 @@ export function SwipeDeck({
     <div>
       <div className="relative">
         <div
-          className="absolute inset-x-5 bottom-[-10px] top-3 rounded-[24px] border border-forest/10 bg-[#eee8db]"
+          className="absolute inset-x-5 bottom-[-10px] top-3 rounded-[24px] border border-forest/10 bg-sand/60"
           aria-hidden="true"
         />
         <div
-          className="absolute inset-x-2.5 bottom-[-5px] top-1.5 rounded-[24px] border border-forest/10 bg-[#f7f2e8]"
+          className="absolute inset-x-2.5 bottom-[-5px] top-1.5 rounded-[24px] border border-forest/10 bg-sand/30"
           aria-hidden="true"
         />
         <div

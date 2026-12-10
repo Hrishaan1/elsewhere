@@ -28,7 +28,7 @@ export function ConfirmDialog({
       <div className="px-6 pb-6 pt-8 sm:px-7">
         <div
           className={`mb-4 flex h-11 w-11 items-center justify-center rounded-full ${
-            destructive ? 'bg-terracotta/15 text-[#9a4f37]' : 'bg-sage-soft text-forest'
+            destructive ? 'bg-terracotta/15 text-ember' : 'bg-sage-soft text-forest'
           }`}
         >
           {icon ?? <AlertCircle size={21} />}

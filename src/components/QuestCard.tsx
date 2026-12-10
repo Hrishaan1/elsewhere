@@ -63,7 +63,7 @@ export function QuestCard({
                 'flex rotate-[-5deg] items-center gap-2 rounded-xl border-2 px-4 py-2.5 text-sm font-extrabold uppercase tracking-[0.16em] shadow-lg',
                 swipeIntent === 'right'
                   ? 'border-forest bg-cream text-forest'
-                  : 'border-[#8e4d36] bg-cream text-[#8e4d36]',
+                  : 'border-ember bg-cream text-ember',
               )}
             >
               {swipeIntent === 'right' ? <Check size={17} strokeWidth={3} /> : <X size={17} strokeWidth={3} />}

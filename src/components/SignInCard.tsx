@@ -73,7 +73,7 @@ export function SignInCard({
       </div>
 
       {!configured && (
-        <p className="mt-3 flex items-start gap-1.5 rounded-[12px] border border-terracotta/20 bg-terracotta/[0.07] px-3 py-2 text-[10.5px] leading-relaxed text-[#8e4d36]">
+        <p className="mt-3 flex items-start gap-1.5 rounded-[12px] border border-terracotta/20 bg-terracotta/[0.07] px-3 py-2 text-[10.5px] leading-relaxed text-ember">
           <AlertCircle size={13} className="mt-0.5 shrink-0" />
           Google sign-in is not configured in this build. Add the VITE_FIREBASE_* environment
           variables to enable the community circle. Your private journal still works on this device.

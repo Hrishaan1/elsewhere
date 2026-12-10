@@ -31,7 +31,7 @@ export function Avatar({
         SIZES[size],
         className,
       )}
-      style={{ backgroundColor: color }}
+      style={{ backgroundColor: color, color: '#f5efe3' }}
       aria-hidden="true"
     >
       <span className="absolute -right-1 -top-2 h-5 w-5 rounded-full border border-cream/25" />

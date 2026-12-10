@@ -9,10 +9,10 @@ export function LogoMark({ className }: { className?: string }) {
       className={cn('h-9 w-9', className)}
       aria-hidden="true"
     >
-      <circle cx="20" cy="20" r="19" fill="#183b2c" />
+      <circle cx="20" cy="20" r="19" fill="var(--color-forest)" />
       <path
         d="M11 27V17.5C11 12.8 15 9 20 9C25 9 29 12.8 29 17.5V27"
-        stroke="#f7f2e8"
+        stroke="var(--color-cream)"
         strokeWidth="1.8"
         strokeLinecap="round"
       />
@@ -23,10 +23,10 @@ export function LogoMark({ className }: { className?: string }) {
         strokeWidth="1.5"
         strokeLinecap="round"
       />
-      <circle cx="20" cy="14.2" r="2.2" fill="#c4765b" />
+      <circle cx="20" cy="14.2" r="2.2"         fill="var(--color-terracotta)" />
       <path
         d="M6.2 15.2C5 20 6 25 9.5 28.5"
-        stroke="#f7f2e8"
+        stroke="var(--color-cream)"
         strokeOpacity="0.38"
         strokeWidth="1.2"
         strokeLinecap="round"
