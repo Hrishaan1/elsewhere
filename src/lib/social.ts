@@ -255,7 +255,8 @@ export async function findPersonByEmail(
       dbApi.limit(1),
     ),
   )
-  if (!byEmail.empty) {
+  // Searching your own email should not offer a conversation with yourself.
+  if (!byEmail.empty && byEmail.docs[0].id !== account.uid) {
     const entry = byEmail.docs[0]
     return { uid: entry.id, ...entry.data() } as SocialUser
   }

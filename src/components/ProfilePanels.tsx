@@ -271,6 +271,8 @@ export function ProfileAchievementsCard({
             return (
               <span
                 key={achievement.id}
+                role="img"
+                aria-label={`${achievement.title}: ${unlocked ? 'Unlocked' : achievement.description}`}
                 className={cn(
                   'flex h-10 w-10 items-center justify-center rounded-full',
                   !unlocked && 'opacity-30 grayscale',

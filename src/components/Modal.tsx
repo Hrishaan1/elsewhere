@@ -6,6 +6,10 @@ import { cn } from '../lib/utils'
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+// Dialogs can stack (a quest detail can open an invite). Only the top one
+// should answer Escape and Tab, so closing it leaves the one below open.
+const modalStack: symbol[] = []
+
 export function Modal({
   open,
   onClose,
@@ -27,9 +31,18 @@ export function Modal({
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
+  const modalId = useRef(Symbol('modal'))
+  // Parents usually pass a new inline arrow on each render. Keep the latest
+  // handler in a ref so the effect below only runs when the dialog opens;
+  // otherwise every keystroke would re-run it and pull focus to the close
+  // button.
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   useEffect(() => {
     if (!open) return
+    const id = modalId.current
+    modalStack.push(id)
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const previousActive = document.activeElement as HTMLElement | null
@@ -39,9 +52,10 @@ export function Modal({
     }, 40)
 
     function handleKeyDown(event: KeyboardEvent) {
+      if (modalStack[modalStack.length - 1] !== id) return
       if (event.key === 'Escape') {
         event.preventDefault()
-        onClose()
+        onCloseRef.current()
         return
       }
       if (event.key !== 'Tab' || !panelRef.current) return
@@ -66,12 +80,14 @@ export function Modal({
 
     document.addEventListener('keydown', handleKeyDown)
     return () => {
+      const index = modalStack.lastIndexOf(id)
+      if (index !== -1) modalStack.splice(index, 1)
       document.body.style.overflow = previousOverflow
       window.clearTimeout(focusTimer)
       document.removeEventListener('keydown', handleKeyDown)
       previousActive?.focus?.()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
 
