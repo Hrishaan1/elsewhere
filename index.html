@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#f5efe3" />
     <script>
+      // Apply a saved dark mode choice before the first paint.
+      try {
+        if (localStorage.getItem('elsewhere.theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark'
+        }
+      } catch (error) {
+        // A blocked storage should not stop the page from loading.
+      }
+    </script>
+    <script>
       // iOS Safari ignores user-scalable=no, so block its pinch gesture directly.
       for (const event of ['gesturestart', 'gesturechange', 'gestureend']) {
         document.addEventListener(event, (e) => e.preventDefault(), { passive: false })
