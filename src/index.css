@@ -398,6 +398,28 @@ p {
   box-shadow: 0 0 0 3px rgba(196, 118, 91, 0.1);
 }
 
+/* The XP slider uses appearance: none, which removes the native thumb. */
+.range-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  height: 18px;
+  width: 18px;
+  border: 2px solid var(--color-paper);
+  border-radius: 999px;
+  background: var(--color-forest);
+  box-shadow: 0 2px 6px rgba(24, 59, 44, 0.22);
+  cursor: pointer;
+}
+
+.range-slider::-moz-range-thumb {
+  height: 18px;
+  width: 18px;
+  border: 2px solid var(--color-paper);
+  border-radius: 999px;
+  background: var(--color-forest);
+  box-shadow: 0 2px 6px rgba(24, 59, 44, 0.22);
+  cursor: pointer;
+}
+
 .form-error {
   margin-top: 6px;
   color: #9a4f37;

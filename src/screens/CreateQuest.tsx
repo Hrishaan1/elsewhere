@@ -396,7 +396,7 @@ export function CreateQuest() {
                 step={10}
                 value={form.xp}
                 onChange={(event) => update('xp', Number(event.target.value))}
-                className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-forest/15 accent-[#4f6f57]"
+                className="range-slider mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-forest/15 accent-[#4f6f57]"
               />
               <div className="mt-1.5 flex justify-between text-[9px] font-semibold text-muted/60">
                 <span>A gentle nudge</span>
