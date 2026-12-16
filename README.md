@@ -4,7 +4,7 @@
 
 A field guide to a life with more in it. Elsewhere turns curiosity into small, real-world quests you can save, accept, and actually finish — then share with the people you follow.
 
-This is a complete, mobile-first PWA: React, TypeScript, Vite, Tailwind CSS, Lucide icons, and LocalStorage for private progress. Google sign-in, a following feed, challenge invites, and messages are powered by Firebase Auth and Firestore when Firebase keys are configured. Without keys, the private journal still works locally; the community circle is simply unavailable.
+This is a complete, mobile-first PWA: React, TypeScript, Vite, Tailwind CSS, Lucide icons, and LocalStorage for private progress. Google sign-in, a following feed, reactions, comments, challenge and duo invites, and messages are powered by Firebase Auth and Firestore when Firebase keys are configured. Without keys, the private journal still works locally; the community circle is simply unavailable.
 
 ## Run it
 
@@ -31,7 +31,21 @@ Other scripts: `npm run typecheck`.
 3. **Experience** — read the steps and field notes, then start the quest when you are ready.
 4. **Complete** — add an optional mood, reflection, and one photo. XP is awarded once per quest, achievements unlock automatically, and the celebration is the only reward loop.
 5. **Share** — signed-in completions appear in your followers' community feed.
-6. **Community** — follow people, invite someone to a quest, accept or decline challenges, and keep a simple message thread.
+6. **Community** — follow people, invite someone to a quest, accept or decline challenges, react or add one short comment to feed posts, and keep a simple message thread. Live updates arrive through Firestore `onSnapshot` while the page is open.
+
+### More in the app
+
+- **Quest of the day** appears at the top of Discover. It is picked from the date, stays the same all day, and skips quests you have finished.
+- **Search and saved filters** let you search quest titles and descriptions, combine them with categories, and pin filters for later.
+- **Streaks and weekly recap** on Progress count days in a row with a completion, plus quests finished, XP gained, and categories touched this week.
+- **Memory resurfacing** brings back a past completion on its anniversary, or an older journal entry with a note, mood, or photo.
+- **Passport** collects completed quests as stamps grouped by category.
+- **Editable steps** let you check off a quest's steps and add your own while it is in progress.
+- **Duo quests** invite a specific person to finish a quest with you. When both people complete it, both get a duo badge on Progress.
+- **Share card** draws a downloadable PNG with the quest title, category, mood, and photo when one exists. It uses the Web Share API when the browser supports it.
+- **Journal export** in Profile creates a readable copy, Markdown file, or JSON file of completed quests with dates, moods, notes, and photos.
+- **Unread badge** on the Community nav item counts new messages and pending invites.
+- **Offline queue** keeps completions made without a connection in local storage and shares them when the browser is back online.
 
 Onboarding includes an optional Google sign-in step. Signing in sets your display name from Google (falling back to a tidy version of your email address), and you can always change it in Profile.
 
@@ -58,7 +72,7 @@ The app is designed to run with or without Firebase.
    ```bash
    firebase deploy --only firestore:rules --project your-project-id
    ```
-3. The rules keep profiles readable to signed-in people, let each person write only their own data, let invite recipients respond, and keep message threads limited to their participants.
+3. The rules keep profiles readable to signed-in people, let each person write only their own data, let invite recipients respond, and keep message threads limited to their participants. The same rules cover the newer collections: `reactions`, `comments`, and `duoProgress`. Publish the latest `firestore.rules` before using reactions, comments, or duo badges. The existing community still loads if those rules are not published yet, but the new collections stay empty until they are.
 
 ### 4. Add environment variables
 
@@ -98,7 +112,9 @@ If the variables are missing, the app shows a clear note instead of failing. The
 
 - The Firebase SDK is loaded from the official `gstatic.com` ES module CDN at runtime, so the static Vite build has no extra bundle dependency. Google sign-in and social features need a network connection; the rest of the quest loop works offline.
 - Private progress is stored per account on the device. Only the social parts of the app (profile, level, interests, shared completions, invites, and messages) are written to Firestore.
-- Social code lives in `src/lib/social.ts` and `src/store/SocialContext.tsx`.
+- Social code lives in `src/lib/social.ts` and `src/store/SocialContext.tsx`. `subscribeToSocialSnapshot` watches profiles, following, completions, invites, threads, reactions, comments, and duo progress with `onSnapshot`; if the SDK cannot subscribe, it falls back to one read. Message threads also subscribe live. With Firebase not configured, the app keeps working as a private local journal.
+- Offline completions wait in `elsewhere.offline.v1.<uid>` and are posted with an idempotent document id when the account is online again. Completion notes travel with that queued update.
+- Share cards are drawn on a local canvas. Journal exports and photos are built on the device; nothing extra is uploaded.
 
 ## Deploy to Vercel
 
