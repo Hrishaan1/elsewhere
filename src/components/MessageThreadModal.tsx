@@ -1,5 +1,5 @@
 import { Loader2, Send } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { timeAgo } from '../lib/utils'
 import { useSocial } from '../store/SocialContext'
 import { useToast } from '../store/ToastContext'
@@ -13,7 +13,8 @@ export function MessageThreadModal({
   threadId: string | null
   onClose: () => void
 }) {
-  const { account, threads, fetchMessages, sendMessage } = useSocial()
+  const { account, threads, fetchMessages, subscribeMessages, sendMessage, markThreadRead } =
+    useSocial()
   const { showToast } = useToast()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [text, setText] = useState('')
@@ -30,21 +31,22 @@ export function MessageThreadModal({
         .join(', ') || 'Conversation'
     : 'Conversation'
 
-  const reload = useCallback(async () => {
-    if (!threadId) return
-    const next = await fetchMessages(threadId)
-    setMessages(next)
-  }, [fetchMessages, threadId])
-
   useEffect(() => {
     if (!threadId) return
     setText('')
     setMessages([])
     setLoading(true)
-    reload()
-      .catch(() => setMessages([]))
-      .finally(() => setLoading(false))
-  }, [reload, threadId])
+    markThreadRead(threadId)
+    const unsubscribe = subscribeMessages(threadId, (next) => {
+      setMessages(next)
+      setLoading(false)
+    })
+    return unsubscribe
+  }, [markThreadRead, subscribeMessages, threadId])
+
+  useEffect(() => {
+    if (threadId && messages.length > 0) markThreadRead(threadId)
+  }, [markThreadRead, messages.length, threadId])
 
   useEffect(() => {
     if (bottomRef.current) bottomRef.current.scrollIntoView({ block: 'end' })
@@ -57,7 +59,12 @@ export function MessageThreadModal({
     try {
       await sendMessage(threadId, clean)
       setText('')
-      await reload()
+      try {
+        const next = await fetchMessages(threadId)
+        setMessages(next)
+      } catch {
+        // Live updates will deliver the message when the listener is active.
+      }
     } catch {
       showToast('The message could not be sent. Please try again.')
     } finally {
@@ -66,7 +73,12 @@ export function MessageThreadModal({
   }
 
   return (
-    <Modal open={Boolean(threadId)} onClose={onClose} label={`Conversation with ${otherName}`} className="sm:max-w-[520px]">
+    <Modal
+      open={Boolean(threadId)}
+      onClose={onClose}
+      label={`Conversation with ${otherName}`}
+      className="sm:max-w-[520px]"
+    >
       <div className="shrink-0 border-b border-line px-5 py-4 sm:px-7">
         <p className="eyebrow mb-1">A quiet word</p>
         <h2 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-forest">

@@ -4,6 +4,7 @@ import { AmbientField } from './AmbientField'
 import { BottomNav } from './BottomNav'
 import { CompletionModal } from './CompletionModal'
 import { QuestDetailModal } from './QuestDetailModal'
+import { ShareCardModal } from './ShareCardModal'
 
 function ScrollToTop() {
   const location = useLocation()
@@ -28,6 +29,7 @@ export function AppShell() {
       <BottomNav />
       <QuestDetailModal />
       <CompletionModal />
+      <ShareCardModal />
     </div>
   )
 }

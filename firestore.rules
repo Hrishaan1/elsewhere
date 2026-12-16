@@ -24,15 +24,56 @@ service cloud.firestore {
       allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
-    // Only the sender can create a challenge, and only the recipient can answer it.
+    // One reaction per person per feed post. People can change or remove their own.
+    match /reactions/{reactionId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['postId', 'uid', 'reaction', 'updatedAt'])
+        && request.resource.data.reaction in ['spark', 'heart', 'fire', 'same'];
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // One short comment per person per feed post. People can edit or remove their own.
+    match /comments/{commentId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['postId', 'uid', 'name', 'avatarColor', 'text', 'createdAt'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 240;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // Only the sender can create a challenge or duo invite, and only the recipient can answer it.
     match /invites/{inviteId} {
-      allow create: if signedIn() && request.resource.data.fromUid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && (!('kind' in request.resource.data) || request.resource.data.kind in ['challenge', 'duo']);
       allow read: if signedIn()
         && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
       allow update: if signedIn()
         && resource.data.toUid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
         && request.resource.data.status in ['accepted', 'declined'];
+      allow delete: if false;
+    }
+
+    // Each person marks their own half of an accepted duo quest as finished.
+    match /duoProgress/{progressId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['inviteId', 'uid', 'questId', 'questTitle', 'completedAt'])
+        && exists(/databases/$(database)/documents/invites/$(request.resource.data.inviteId))
+        && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteId)).data.kind == 'duo'
+        && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteId)).data.status == 'accepted'
+        && request.auth.uid in [
+          get(/databases/$(database)/documents/invites/$(request.resource.data.inviteId)).data.fromUid,
+          get(/databases/$(database)/documents/invites/$(request.resource.data.inviteId)).data.toUid
+        ];
       allow delete: if false;
     }
 
