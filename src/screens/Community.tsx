@@ -11,22 +11,22 @@ import {
   UserCheck,
   UserPlus,
   Users,
+  WifiOff,
   X,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
+import { FeedCard } from '../components/FeedCard'
 import { InviteModal } from '../components/InviteModal'
 import { MessageThreadModal } from '../components/MessageThreadModal'
 import { PageHeader } from '../components/PageHeader'
-import { QuestArt } from '../components/QuestArt'
 import { SignInCard } from '../components/SignInCard'
 import { INTEREST_MAP } from '../data/interests'
 import { cn, timeAgo } from '../lib/utils'
 import { useAppStore } from '../store/AppStore'
 import { useSocial } from '../store/SocialContext'
 import { useToast } from '../store/ToastContext'
-import { useUI } from '../store/UIContext'
 import type { ChallengeInvite, ChatThread, SocialUser } from '../types/social'
 
 type Tab = 'feed' | 'people' | 'invites' | 'messages'
@@ -65,12 +65,14 @@ export function Community() {
     incomingInvites,
     outgoingInvites,
     threads,
+    unreadThreadIds,
+    pendingSyncCount,
+    online,
     findPerson,
     toggleFollow,
     respondInvite,
     startThread,
   } = useSocial()
-  const { openQuest } = useUI()
   const { showToast } = useToast()
 
   const [tab, setTab] = useState<Tab>('feed')
@@ -154,11 +156,17 @@ export function Community() {
     try {
       await respondInvite(invite.id, status)
       if (status === 'accepted') {
+        const duo = invite.kind === 'duo'
         if (questMap.has(invite.questId)) {
           acceptQuest(invite.questId)
-          showToast('Challenge accepted — added to My Quests.', 'success')
+          showToast(
+            duo
+              ? 'Duo quest accepted — added to My Quests.'
+              : 'Challenge accepted — added to My Quests.',
+            'success',
+          )
         } else {
-          showToast('Challenge accepted.', 'success')
+          showToast(duo ? 'Duo quest accepted.' : 'Challenge accepted.', 'success')
         }
       } else {
         showToast('Invite declined.')
@@ -205,6 +213,21 @@ export function Community() {
         </span>
       </div>
 
+      {pendingSyncCount > 0 && (
+        <div
+          className="mb-4 flex items-start gap-2.5 rounded-[15px] border border-forest/10 bg-sand/60 px-3.5 py-3 text-[10.5px] leading-relaxed text-forest/75"
+          role="status"
+        >
+          <WifiOff size={14} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" />
+          <span>
+            {pendingSyncCount} {pendingSyncCount === 1 ? 'update' : 'updates'} waiting to sync.{' '}
+            {online
+              ? 'Sending now...'
+              : 'They will send when you are back online.'}
+          </span>
+        </div>
+      )}
+
       <div
         className="mb-5 grid grid-cols-4 gap-1 rounded-[16px] border border-line bg-paper/70 p-1"
         role="tablist"
@@ -216,7 +239,9 @@ export function Community() {
             item.id === 'invites'
               ? incomingInvites.length
               : item.id === 'messages'
-                ? threads.length
+                ? unreadThreadIds.length > 0
+                  ? unreadThreadIds.length
+                  : threads.length
                 : 0
           return (
             <button
@@ -274,89 +299,14 @@ export function Community() {
               </button>
             </div>
           ) : (
-            feed.map((item) => {
-              const interest = INTEREST_MAP[item.questCategory]
-              const Icon = interest.icon
-              const quest = questMap.get(item.questId)
-              return (
-                <article key={item.id} className="paper-card p-4">
-                  <div className="flex gap-3">
-                    <Link to={`/people/${item.uid}`} aria-label={`View ${item.name}'s profile`}>
-                      <Avatar name={item.name} color={item.avatarColor} size="sm" />
-                    </Link>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <Link
-                            to={`/people/${item.uid}`}
-                            className="block truncate text-[12.5px] font-bold text-forest hover:underline"
-                          >
-                            {item.name}
-                          </Link>
-                          <p className="text-[10px] text-muted">completed a quest</p>
-                        </div>
-                        <span className="shrink-0 text-[9.5px] font-semibold text-muted/70">
-                          {timeAgo(item.completedAt)}
-                        </span>
-                      </div>
-
-                      <button
-                        type="button"
-                        className="mt-2.5 flex w-full items-center gap-2.5 rounded-[13px] border border-forest/10 bg-cream/40 p-2 text-left transition hover:bg-cream/70"
-                        onClick={() => quest && openQuest(quest.id)}
-                      >
-                        {quest ? (
-                          <QuestArt quest={quest} className="h-11 w-11 shrink-0 overflow-hidden rounded-[9px]" />
-                        ) : (
-                          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[9px] bg-sage-soft text-forest">
-                            <Icon size={17} />
-                          </span>
-                        )}
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[11.5px] font-bold text-forest">
-                            {item.questTitle}
-                          </span>
-                          <span className="mt-0.5 flex items-center gap-1 text-[9.5px] text-muted">
-                            <Icon size={10} />
-                            {interest.label} · +{item.questXp} XP
-                          </span>
-                        </span>
-                        {quest && <ChevronRight size={14} className="shrink-0 text-forest/30" />}
-                      </button>
-
-                      {item.note && (
-                        <p className="mt-2.5 border-l-2 border-terracotta/35 pl-2.5 font-display text-[14px] italic leading-snug text-forest/70">
-                          “{item.note}”
-                        </p>
-                      )}
-
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {quest && (
-                          <button
-                            type="button"
-                            className="flex min-h-[34px] items-center gap-1.5 rounded-full border border-line px-3 text-[10px] font-bold text-forest transition hover:bg-cream"
-                            onClick={() => openQuest(quest.id)}
-                          >
-                            <Compass size={12} />
-                            Open quest
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="flex min-h-[34px] items-center gap-1.5 rounded-full border border-line px-3 text-[10px] font-bold text-forest transition hover:bg-cream"
-                          onClick={() =>
-                            setInviteQuest({ id: item.questId, title: item.questTitle })
-                          }
-                        >
-                          <Send size={11} />
-                          Challenge a friend
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              )
-            })
+            feed.map((item) => (
+              <FeedCard
+                key={item.id}
+                item={item}
+                quest={questMap.get(item.questId)}
+                onInvite={setInviteQuest}
+              />
+            ))
           )}
         </section>
       )}
@@ -537,8 +487,16 @@ export function Community() {
                   <article key={invite.id} className="paper-card p-4">
                     <div className="flex items-center gap-2 text-[10px] font-semibold text-muted">
                       <Sparkles size={12} className="text-terracotta" />
-                      {invite.fromName} invited you · {timeAgo(invite.createdAt)}
+                      {invite.fromName}{' '}
+                      {invite.kind === 'duo' ? 'invited you to a duo quest' : 'invited you'} ·{' '}
+                      {timeAgo(invite.createdAt)}
                     </div>
+                    {invite.kind === 'duo' && (
+                      <span className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-terracotta/25 bg-terracotta/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.1em] text-ember">
+                        <Users size={11} />
+                        Duo quest
+                      </span>
+                    )}
                     <h3 className="mt-1.5 font-display text-[19px] font-semibold leading-tight text-forest">
                       {invite.questTitle}
                     </h3>
@@ -590,7 +548,8 @@ export function Community() {
                         {invite.questTitle}
                       </p>
                       <p className="truncate text-[9.5px] text-muted">
-                        To {invite.toName} · {timeAgo(invite.createdAt)}
+                        {invite.kind === 'duo' ? 'Duo · ' : ''}To {invite.toName} ·{' '}
+                        {timeAgo(invite.createdAt)}
                       </p>
                     </div>
                     <StatusPill status={invite.status} />
@@ -624,6 +583,7 @@ export function Community() {
           ) : (
             threads.map((thread) => {
               const avatar = threadAvatar(thread)
+              const unread = unreadThreadIds.includes(thread.id)
               return (
                 <button
                   key={thread.id}
@@ -634,8 +594,16 @@ export function Community() {
                   <Avatar name={avatar.name} color={avatar.color} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[12.5px] font-bold text-forest">
-                        {threadTitle(thread)}
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        {unread && (
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full bg-terracotta"
+                            aria-label="Unread messages"
+                          />
+                        )}
+                        <span className="truncate text-[12.5px] font-bold text-forest">
+                          {threadTitle(thread)}
+                        </span>
                       </span>
                       {thread.lastMessageAt && (
                         <span className="shrink-0 text-[9px] font-semibold text-muted/70">
