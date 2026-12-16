@@ -21,6 +21,7 @@ import type {
   MotivationId,
   Profile,
   Quest,
+  SavedDiscoverFilter,
 } from '../types'
 
 const STATE_VERSION = 2
@@ -45,6 +46,7 @@ function createInitialState(): AppState {
     createdQuests: [],
     skippedQuestIds: [],
     achievements: {},
+    savedDiscoverFilters: [],
   }
 }
 
@@ -63,11 +65,18 @@ function normalizeState(parsed: Partial<AppState>): AppState {
     interests: parsed.interests ?? [],
     motivations: parsed.motivations ?? [],
     savedQuestIds: parsed.savedQuestIds ?? [],
-    activeQuests: parsed.activeQuests ?? [],
+    activeQuests: (parsed.activeQuests ?? []).map((active) => ({
+      ...active,
+      customSteps: active.customSteps ?? [],
+      doneStepIds: active.doneStepIds ?? [],
+    })),
     completions: parsed.completions ?? [],
     createdQuests: parsed.createdQuests ?? [],
     skippedQuestIds: parsed.skippedQuestIds ?? [],
     achievements: parsed.achievements ?? {},
+    savedDiscoverFilters: Array.isArray(parsed.savedDiscoverFilters)
+      ? parsed.savedDiscoverFilters
+      : [],
   }
 }
 
@@ -125,9 +134,13 @@ interface AppStoreContextValue {
   removeSavedQuest: (questId: string) => void
   acceptQuest: (questId: string) => void
   startQuest: (questId: string) => void
+  addActiveStep: (questId: string, text: string) => void
+  toggleActiveStep: (questId: string, stepId: string) => void
   abandonQuest: (questId: string) => void
   skipQuest: (questId: string) => void
   clearSkippedQuests: () => void
+  saveDiscoverFilter: (filter: { category: InterestId | 'all'; query: string }) => void
+  removeDiscoverFilter: (filterId: string) => void
   completeQuest: (input: CompletionInput) => CompletionResult
   createQuest: (input: CreateQuestInput) => Quest
   deleteCreatedQuest: (questId: string) => void
@@ -266,6 +279,50 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [commit],
   )
 
+  const addActiveStep = useCallback(
+    (questId: string, text: string) => {
+      const clean = text.trim()
+      if (!clean) return
+      commit((current) => ({
+        ...current,
+        activeQuests: current.activeQuests.map((active) =>
+          active.questId === questId
+            ? {
+                ...active,
+                customSteps: [
+                  ...(active.customSteps ?? []),
+                  {
+                    id: `step-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                    text: clean,
+                  },
+                ],
+              }
+            : active,
+        ),
+      }))
+    },
+    [commit],
+  )
+
+  const toggleActiveStep = useCallback(
+    (questId: string, stepId: string) => {
+      commit((current) => ({
+        ...current,
+        activeQuests: current.activeQuests.map((active) => {
+          if (active.questId !== questId) return active
+          const done = active.doneStepIds ?? []
+          return {
+            ...active,
+            doneStepIds: done.includes(stepId)
+              ? done.filter((id) => id !== stepId)
+              : [...done, stepId],
+          }
+        }),
+      }))
+    },
+    [commit],
+  )
+
   const abandonQuest = useCallback(
     (questId: string) => {
       commit((current) => ({
@@ -292,6 +349,44 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const clearSkippedQuests = useCallback(() => {
     commit((current) => ({ ...current, skippedQuestIds: [] }))
   }, [commit])
+
+  const saveDiscoverFilter = useCallback(
+    (filter: { category: InterestId | 'all'; query: string }) => {
+      const query = filter.query.trim()
+      if (filter.category === 'all' && !query) return
+      commit((current) => {
+        const exists = current.savedDiscoverFilters.some(
+          (saved) =>
+            saved.category === filter.category &&
+            saved.query.toLowerCase() === query.toLowerCase(),
+        )
+        if (exists) return current
+        const saved: SavedDiscoverFilter = {
+          id: `filter-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          category: filter.category,
+          query,
+          createdAt: new Date().toISOString(),
+        }
+        return {
+          ...current,
+          savedDiscoverFilters: [saved, ...current.savedDiscoverFilters].slice(0, 12),
+        }
+      })
+    },
+    [commit],
+  )
+
+  const removeDiscoverFilter = useCallback(
+    (filterId: string) => {
+      commit((current) => ({
+        ...current,
+        savedDiscoverFilters: current.savedDiscoverFilters.filter(
+          (saved) => saved.id !== filterId,
+        ),
+      }))
+    },
+    [commit],
+  )
 
   const completeQuest = useCallback(
     (input: CompletionInput): CompletionResult => {
@@ -477,9 +572,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       removeSavedQuest,
       acceptQuest,
       startQuest,
+      addActiveStep,
+      toggleActiveStep,
       abandonQuest,
       skipQuest,
       clearSkippedQuests,
+      saveDiscoverFilter,
+      removeDiscoverFilter,
       completeQuest,
       createQuest,
       deleteCreatedQuest,
@@ -499,9 +598,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       removeSavedQuest,
       acceptQuest,
       startQuest,
+      addActiveStep,
+      toggleActiveStep,
       abandonQuest,
       skipQuest,
       clearSkippedQuests,
+      saveDiscoverFilter,
+      removeDiscoverFilter,
       completeQuest,
       createQuest,
       deleteCreatedQuest,
