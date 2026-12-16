@@ -3,6 +3,7 @@ import {
   Camera,
   Check,
   Cloud,
+  Share2,
   Sparkles,
   ThumbsUp,
   Trash2,
@@ -33,7 +34,7 @@ const CONFETTI_COLORS = ['#6f8f74', '#c4765b', '#b8964d', '#183b2c', '#d8c49c']
 export function CompletionModal() {
   const { allQuests, completeQuest, levelInfo } = useAppStore()
   const { account, publish } = useSocial()
-  const { completionQuestId, closeCompletion } = useUI()
+  const { completionQuestId, closeCompletion, openShareCard } = useUI()
   const { showToast } = useToast()
   const navigate = useNavigate()
   const quest = allQuests.find((candidate) => candidate.id === completionQuestId)
@@ -46,6 +47,7 @@ export function CompletionModal() {
   const [photoError, setPhotoError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<CompletionResult | null>(null)
+  const [publishState, setPublishState] = useState<'idle' | 'sending' | 'sent' | 'queued'>('idle')
 
   useEffect(() => {
     if (!completionQuestId) return
@@ -56,6 +58,7 @@ export function CompletionModal() {
     setPhotoError('')
     setSubmitting(false)
     setResult(null)
+    setPublishState('idle')
   }, [completionQuestId])
 
   const unlockedAchievements = useMemo(() => {
@@ -116,13 +119,20 @@ export function CompletionModal() {
     setStage('celebrate')
     setSubmitting(false)
     if (account) {
+      setPublishState('sending')
       void publish({
         questId: quest.id,
         questTitle: quest.title,
         questCategory: quest.category,
         questXp: completion.xpEarned,
         note: note.trim() || undefined,
-      }).catch(() => undefined)
+      })
+        .then((status) => {
+          if (status === 'sent') setPublishState('sent')
+          else if (status === 'queued') setPublishState('queued')
+          else setPublishState('idle')
+        })
+        .catch(() => setPublishState('queued'))
     }
   }
 
@@ -292,7 +302,11 @@ export function CompletionModal() {
             </div>
             {account && (
               <p className="mt-2 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-muted/70">
-                Shared with your community
+                {publishState === 'queued'
+                  ? 'Saved on this device. It will sync when you are online.'
+                  : publishState === 'sending'
+                    ? 'Sharing with your community...'
+                    : 'Shared with your community'}
               </p>
             )}
           </div>
@@ -372,6 +386,14 @@ export function CompletionModal() {
               >
                 See how far you have come
                 <ArrowRight size={15} />
+              </button>
+              <button
+                type="button"
+                className="btn-secondary w-full"
+                onClick={() => openShareCard(quest.id)}
+              >
+                <Share2 size={15} />
+                Share card
               </button>
               <button
                 type="button"
