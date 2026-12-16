@@ -6,19 +6,25 @@ import {
   Compass,
   Sparkles,
   Trophy,
+  Users,
 } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHeader, SectionHeading } from '../components/PageHeader'
+import { PassportSection } from '../components/PassportSection'
+import { MemoryCard, WeeklyRecapCard } from '../components/ProgressRecap'
 import { QuestArt } from '../components/QuestArt'
 import { ACHIEVEMENTS, achievementProgress } from '../data/achievements'
 import { INTEREST_MAP, INTERESTS } from '../data/interests'
 import { formatDate, formatShortDate, LEVEL_TITLES } from '../lib/levels'
+import { getResurfacedMemory } from '../lib/recap'
 import { useAppStore } from '../store/AppStore'
+import { useSocial } from '../store/SocialContext'
 import { useUI } from '../store/UIContext'
 
 export function Progress() {
   const { state, allQuests, levelInfo } = useAppStore()
+  const { duoBadges } = useSocial()
   const { openQuest } = useUI()
 
   const questMap = useMemo(() => new Map(allQuests.map((quest) => [quest.id, quest])), [allQuests])
@@ -48,6 +54,7 @@ export function Progress() {
       .sort((a, b) => b.count - a.count)
   }, [completed])
 
+  const memory = useMemo(() => getResurfacedMemory(completed), [completed])
   const maxCategoryCount = Math.max(1, ...categoryCounts.map((entry) => entry.count))
   const unlockedAchievements = ACHIEVEMENTS.filter(
     (achievement) => Boolean(state.achievements[achievement.id]),
@@ -165,6 +172,9 @@ export function Progress() {
           </div>
         </div>
       </section>
+
+      <WeeklyRecapCard completed={completed} />
+      {memory && <MemoryCard memory={memory} onOpen={openQuest} />}
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10">
         <div>
@@ -370,12 +380,52 @@ export function Progress() {
           <div className="mt-4 flex items-start gap-3 rounded-[16px] border border-forest/10 bg-sand/60 p-4">
             <Trophy size={16} className="mt-0.5 shrink-0 text-gold" />
             <p className="text-[11px] leading-relaxed text-forest/65">
-              Achievements unlock quietly as you go. There is no streak to protect and no timer
-              running — your pace is the right one.
+              Achievements unlock quietly as you go. There is no timer running — your pace is the
+              right one. Streaks are a gentle record, never a debt.
             </p>
           </div>
         </section>
       </div>
+
+      <PassportSection completed={completed} onOpen={openQuest} />
+
+      {duoBadges.length > 0 && (
+        <section className="mt-8" aria-label="Duo badges">
+          <SectionHeading
+            eyebrow="Finished together"
+            title="Duo badges"
+            action={
+              <span className="flex items-center gap-1 text-[10px] font-bold text-muted/65">
+                <Users size={12} />
+                {duoBadges.length}
+              </span>
+            }
+          />
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {duoBadges.map((badge) => (
+              <button
+                key={`${badge.inviteId}-${badge.questId}`}
+                type="button"
+                onClick={() => openQuest(badge.questId)}
+                className="paper-card flex items-center gap-3 p-3 text-left transition hover:bg-paper/80"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sand text-gold">
+                  <Users size={18} aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-display text-[17px] font-semibold leading-tight text-forest">
+                    {badge.questTitle}
+                  </span>
+                  <span className="mt-0.5 block text-[10px] font-semibold text-muted">
+                    Duo with {badge.partnerName.split(' ')[0]} · {formatShortDate(badge.completedAt)}
+                  </span>
+                </span>
+                <ChevronRight size={14} className="shrink-0 text-forest/25" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }
