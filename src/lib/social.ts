@@ -1,12 +1,17 @@
 import { isFirebaseConfigured } from './firebase'
 import { getLevelInfo } from './levels'
 import { nameFromEmail } from './utils'
+import type { CompletionPublishInput } from './offlineQueue'
 import type { Account, InterestId } from '../types'
 import type {
   ChallengeInvite,
   ChatMessage,
   ChatThread,
+  DuoProgress,
+  FeedComment,
   FeedCompletion,
+  FeedReaction,
+  ReactionKind,
   SocialUser,
 } from '../types/social'
 
@@ -19,6 +24,9 @@ export interface SocialSnapshot {
   feed: FeedCompletion[]
   invites: ChallengeInvite[]
   threads: ChatThread[]
+  reactions: FeedReaction[]
+  comments: FeedComment[]
+  duoProgress: DuoProgress[]
 }
 
 export interface PublicProfile {
@@ -119,6 +127,41 @@ export function subscribeToGoogleAuth(callback: (account: Account | null) => voi
   }
 }
 
+function sortFeed(feed: FeedCompletion[]): FeedCompletion[] {
+  return feed.sort(
+    (a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime(),
+  )
+}
+
+function sortInvites(invites: ChallengeInvite[]): ChallengeInvite[] {
+  return invites.sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  )
+}
+
+function sortThreads(threads: ChatThread[]): ChatThread[] {
+  return threads.sort(
+    (a, b) =>
+      new Date(b.lastMessageAt ?? 0).getTime() - new Date(a.lastMessageAt ?? 0).getTime(),
+  )
+}
+
+function sortMessages(messages: ChatMessage[]): ChatMessage[] {
+  return messages.sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+  )
+}
+
+async function optionalDocs(read: () => Promise<any>): Promise<any[]> {
+  try {
+    const snap = await read()
+    return snap.docs
+  } catch {
+    // New collections may not have published rules yet; keep the old circle working.
+    return []
+  }
+}
+
 export async function loadSocialSnapshot(account: Account): Promise<SocialSnapshot> {
   const bundle = await getFirebase()
   const { db, dbApi } = bundle
@@ -144,7 +187,7 @@ export async function loadSocialSnapshot(account: Account): Promise<SocialSnapsh
         feed.push({ id: entry.id, ...entry.data() } as FeedCompletion)
       }
     }
-    feed.sort((a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime())
+    sortFeed(feed)
   }
 
   const [incomingSnap, outgoingSnap] = await Promise.all([
@@ -155,21 +198,205 @@ export async function loadSocialSnapshot(account: Account): Promise<SocialSnapsh
   for (const entry of [...incomingSnap.docs, ...outgoingSnap.docs]) {
     inviteMap.set(entry.id, { id: entry.id, ...entry.data() } as ChallengeInvite)
   }
-  const invites = [...inviteMap.values()].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-  )
+  const invites = sortInvites([...inviteMap.values()])
 
   const threadsSnap = await getDocs(
     query(collection(db, 'threads'), where('participantIds', 'array-contains', account.uid), limit(40)),
   )
-  const threads = threadsSnap.docs
-    .map((entry: any) => ({ id: entry.id, ...entry.data() }) as ChatThread)
-    .sort(
-      (a: ChatThread, b: ChatThread) =>
-        new Date(b.lastMessageAt ?? 0).getTime() - new Date(a.lastMessageAt ?? 0).getTime(),
-    )
+  const threads = sortThreads(
+    threadsSnap.docs.map((entry: any) => ({ id: entry.id, ...entry.data() }) as ChatThread),
+  )
 
-  return { people, followingIds, feed, invites, threads }
+  const [reactionDocs, commentDocs, duoDocs] = await Promise.all([
+    optionalDocs(() => getDocs(query(collection(db, 'reactions'), limit(500)))),
+    optionalDocs(() => getDocs(query(collection(db, 'comments'), limit(500)))),
+    optionalDocs(() => getDocs(query(collection(db, 'duoProgress'), limit(300)))),
+  ])
+  const reactions: FeedReaction[] = reactionDocs.map(
+    (entry: any) => entry.data() as FeedReaction,
+  )
+  const comments: FeedComment[] = commentDocs.map(
+    (entry: any) => entry.data() as FeedComment,
+  )
+  const duoProgress: DuoProgress[] = duoDocs.map(
+    (entry: any) => ({ id: entry.id, ...entry.data() }) as DuoProgress,
+  )
+
+  return { people, followingIds, feed, invites, threads, reactions, comments, duoProgress }
+}
+
+/**
+ * Live community data. Every collection the circle uses is watched with
+ * onSnapshot so new posts, reactions, comments, invites and messages appear
+ * without a reload. If the SDK cannot subscribe, it falls back to one read.
+ */
+export function subscribeToSocialSnapshot(
+  account: Account,
+  onData: (snapshot: SocialSnapshot) => void,
+  onError?: (error: unknown) => void,
+): () => void {
+  let cancelled = false
+  let fellBack = false
+  const unsubs: Array<() => void> = []
+  let feedUnsubs: Array<() => void> = []
+  const state: SocialSnapshot = {
+    people: [],
+    followingIds: [],
+    feed: [],
+    invites: [],
+    threads: [],
+    reactions: [],
+    comments: [],
+    duoProgress: [],
+  }
+
+  const emit = () => {
+    if (!cancelled) onData({ ...state })
+  }
+
+  const cleanup = () => {
+    for (const unsub of [...feedUnsubs, ...unsubs]) {
+      try {
+        unsub()
+      } catch {
+        // A listener may already be closed.
+      }
+    }
+    feedUnsubs = []
+    unsubs.length = 0
+  }
+
+  const fallback = (error: unknown) => {
+    if (cancelled || fellBack) return
+    fellBack = true
+    cleanup()
+    loadSocialSnapshot(account)
+      .then((next) => {
+        if (!cancelled) onData(next)
+      })
+      .catch((fallbackError) => {
+        if (!cancelled) onError?.(fallbackError ?? error)
+      })
+  }
+
+  getFirebase()
+    .then(({ db, dbApi }) => {
+      if (cancelled) return
+      const { collection, limit, onSnapshot, query, where } = dbApi
+      if (typeof onSnapshot !== 'function') {
+        fallback(new Error('Live updates are not supported by this SDK.'))
+        return
+      }
+
+      const listen = (ref: any, handler: (snap: any) => void) => {
+        const unsubscribe = onSnapshot(ref, handler, (error: unknown) => fallback(error))
+        unsubs.push(unsubscribe)
+      }
+
+      const listenOptional = (ref: any, handler: (snap: any) => void) => {
+        const unsubscribe = onSnapshot(ref, handler, () => undefined)
+        unsubs.push(unsubscribe)
+      }
+
+      listen(query(collection(db, 'users'), limit(60)), (snap: any) => {
+        state.people = snap.docs
+          .map((entry: any) => ({ uid: entry.id, ...entry.data() }) as SocialUser)
+          .filter((person: SocialUser) => person.uid !== account.uid)
+        emit()
+      })
+
+      let feedChunks = new Map<number, FeedCompletion[]>()
+      listen(collection(db, 'users', account.uid, 'following'), (snap: any) => {
+        state.followingIds = snap.docs.map((entry: any) => entry.id)
+        for (const unsub of feedUnsubs) {
+          try {
+            unsub()
+          } catch {
+            // Ignore closed listeners.
+          }
+        }
+        feedUnsubs = []
+        feedChunks = new Map()
+        if (state.followingIds.length === 0) {
+          state.feed = []
+          emit()
+          return
+        }
+        for (let index = 0; index < state.followingIds.length; index += 10) {
+          const chunkIndex = index
+          const chunk = state.followingIds.slice(index, index + 10)
+          const unsubscribe = onSnapshot(
+            query(collection(db, 'completions'), where('uid', 'in', chunk), limit(30)),
+            (feedSnap: any) => {
+              feedChunks.set(
+                chunkIndex,
+                feedSnap.docs.map(
+                  (entry: any) => ({ id: entry.id, ...entry.data() }) as FeedCompletion,
+                ),
+              )
+              state.feed = sortFeed([...feedChunks.values()].flat())
+              emit()
+            },
+            (error: unknown) => fallback(error),
+          )
+          feedUnsubs.push(unsubscribe)
+        }
+        emit()
+      })
+
+      const incoming = new Map<string, ChallengeInvite>()
+      const outgoing = new Map<string, ChallengeInvite>()
+      const mergeInvites = () => {
+        const merged = new Map<string, ChallengeInvite>([...incoming, ...outgoing])
+        state.invites = sortInvites([...merged.values()])
+        emit()
+      }
+      listen(query(collection(db, 'invites'), where('toUid', '==', account.uid), limit(40)), (snap: any) => {
+        incoming.clear()
+        for (const entry of snap.docs) {
+          incoming.set(entry.id, { id: entry.id, ...entry.data() } as ChallengeInvite)
+        }
+        mergeInvites()
+      })
+      listen(query(collection(db, 'invites'), where('fromUid', '==', account.uid), limit(40)), (snap: any) => {
+        outgoing.clear()
+        for (const entry of snap.docs) {
+          outgoing.set(entry.id, { id: entry.id, ...entry.data() } as ChallengeInvite)
+        }
+        mergeInvites()
+      })
+
+      listen(
+        query(collection(db, 'threads'), where('participantIds', 'array-contains', account.uid), limit(40)),
+        (snap: any) => {
+          state.threads = sortThreads(
+            snap.docs.map((entry: any) => ({ id: entry.id, ...entry.data() }) as ChatThread),
+          )
+          emit()
+        },
+      )
+
+      listenOptional(query(collection(db, 'reactions'), limit(500)), (snap: any) => {
+        state.reactions = snap.docs.map((entry: any) => entry.data() as FeedReaction)
+        emit()
+      })
+      listenOptional(query(collection(db, 'comments'), limit(500)), (snap: any) => {
+        state.comments = snap.docs.map((entry: any) => entry.data() as FeedComment)
+        emit()
+      })
+      listenOptional(query(collection(db, 'duoProgress'), limit(300)), (snap: any) => {
+        state.duoProgress = snap.docs.map(
+          (entry: any) => ({ id: entry.id, ...entry.data() }) as DuoProgress,
+        )
+        emit()
+      })
+    })
+    .catch((error) => fallback(error))
+
+  return () => {
+    cancelled = true
+    cleanup()
+  }
 }
 
 /**
@@ -196,12 +423,11 @@ export async function loadPublicProfile(uid: string): Promise<PublicProfile | nu
     dbApi.getDocs(dbApi.collection(db, 'users', uid, 'following')),
   ])
 
-  const completions = completionsSnap.docs
-    .map((entry: any) => ({ id: entry.id, ...entry.data() }) as FeedCompletion)
-    .sort(
-      (a: FeedCompletion, b: FeedCompletion) =>
-        new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime(),
-    )
+  const completions = sortFeed(
+    completionsSnap.docs.map(
+      (entry: any) => ({ id: entry.id, ...entry.data() }) as FeedCompletion,
+    ),
+  )
 
   return { user, completions, followingCount: followingSnap.size }
 }
@@ -294,6 +520,7 @@ export async function createChallengeInvite(
   target: SocialUser,
   quest: { id: string; title: string },
   message: string,
+  kind: 'challenge' | 'duo' = 'challenge',
 ): Promise<void> {
   const bundle = await getFirebase()
   const { db, dbApi } = bundle
@@ -305,6 +532,7 @@ export async function createChallengeInvite(
     questId: quest.id,
     questTitle: quest.title,
     message: message.trim() || null,
+    kind,
     status: 'pending',
     createdAt: new Date().toISOString(),
   })
@@ -354,12 +582,66 @@ export async function loadMessages(_account: Account, threadId: string): Promise
   const snap = await dbApi.getDocs(
     dbApi.query(dbApi.collection(db, 'threads', threadId, 'messages'), dbApi.limit(80)),
   )
-  return snap.docs
-    .map((entry: any) => ({ id: entry.id, ...entry.data() }) as ChatMessage)
-    .sort(
-      (a: ChatMessage, b: ChatMessage) =>
-        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-    )
+  return sortMessages(
+    snap.docs.map((entry: any) => ({ id: entry.id, ...entry.data() }) as ChatMessage),
+  )
+}
+
+export function subscribeToThreadMessages(
+  account: Account,
+  threadId: string,
+  onMessages: (messages: ChatMessage[]) => void,
+  onError?: (error: unknown) => void,
+): () => void {
+  let cancelled = false
+  let fellBack = false
+  let unsubscribe = () => undefined
+
+  const fallback = (error?: unknown) => {
+    if (cancelled || fellBack) return
+    fellBack = true
+    loadMessages(account, threadId)
+      .then((messages) => {
+        if (!cancelled) onMessages(messages)
+      })
+      .catch((loadError) => {
+        if (!cancelled) {
+          onError?.(loadError ?? error)
+          onMessages([])
+        }
+      })
+  }
+
+  getFirebase()
+    .then(({ db, dbApi }) => {
+      if (cancelled) return
+      if (typeof dbApi.onSnapshot !== 'function') {
+        fallback()
+        return
+      }
+      unsubscribe = dbApi.onSnapshot(
+        dbApi.query(dbApi.collection(db, 'threads', threadId, 'messages'), dbApi.limit(80)),
+        (snap: any) => {
+          if (cancelled) return
+          onMessages(
+            sortMessages(
+              snap.docs.map((entry: any) => ({ id: entry.id, ...entry.data() }) as ChatMessage),
+            ),
+          )
+        },
+        (error: unknown) => fallback(error),
+      )
+    })
+    .catch((error) => fallback(error))
+
+  return () => {
+    cancelled = true
+    try {
+      unsubscribe()
+    } catch {
+      // Ignore a listener that is already closed.
+    }
+  }
 }
 
 export async function postMessage(
@@ -381,24 +663,19 @@ export async function postMessage(
   await dbApi.updateDoc(dbApi.doc(db, 'threads', threadId), {
     lastMessage: clean,
     lastMessageAt: createdAt,
+    lastSenderUid: account.uid,
   })
 }
 
 export async function publishCompletion(
   account: Account | undefined,
-  input: {
-    questId: string
-    questTitle: string
-    questCategory: InterestId
-    questXp: number
-    note?: string
-    avatarColor: string
-  },
+  input: CompletionPublishInput,
+  id?: string,
 ): Promise<void> {
   if (!account) return
   const bundle = await getFirebase()
   const { db, dbApi } = bundle
-  await dbApi.addDoc(dbApi.collection(db, 'completions'), {
+  const payload = {
     uid: account.uid,
     name: account.name,
     avatarColor: input.avatarColor,
@@ -408,6 +685,72 @@ export async function publishCompletion(
     questCategory: input.questCategory,
     questXp: input.questXp,
     note: input.note ?? null,
+    completedAt: new Date().toISOString(),
+  }
+  if (id) {
+    await dbApi.setDoc(dbApi.doc(db, 'completions', id), payload)
+  } else {
+    await dbApi.addDoc(dbApi.collection(db, 'completions'), payload)
+  }
+}
+
+export async function setPostReaction(
+  account: Account,
+  postId: string,
+  reaction: ReactionKind | null,
+): Promise<void> {
+  const bundle = await getFirebase()
+  const { db, dbApi } = bundle
+  const ref = dbApi.doc(db, 'reactions', `${postId}__${account.uid}`)
+  if (!reaction) {
+    await dbApi.deleteDoc(ref)
+    return
+  }
+  await dbApi.setDoc(ref, {
+    postId,
+    uid: account.uid,
+    reaction,
+    updatedAt: new Date().toISOString(),
+  })
+}
+
+export async function savePostComment(
+  account: Account,
+  postId: string,
+  text: string,
+  avatarColor: string,
+): Promise<void> {
+  const clean = text.trim()
+  if (!clean) return
+  const bundle = await getFirebase()
+  const { db, dbApi } = bundle
+  await dbApi.setDoc(dbApi.doc(db, 'comments', `${postId}__${account.uid}`), {
+    postId,
+    uid: account.uid,
+    name: account.name,
+    avatarColor,
+    text: clean,
+    createdAt: new Date().toISOString(),
+  })
+}
+
+export async function deletePostComment(account: Account, postId: string): Promise<void> {
+  const bundle = await getFirebase()
+  const { db, dbApi } = bundle
+  await dbApi.deleteDoc(dbApi.doc(db, 'comments', `${postId}__${account.uid}`))
+}
+
+export async function recordDuoProgress(
+  account: Account,
+  invite: ChallengeInvite,
+): Promise<void> {
+  const bundle = await getFirebase()
+  const { db, dbApi } = bundle
+  await dbApi.setDoc(dbApi.doc(db, 'duoProgress', `${invite.id}__${account.uid}`), {
+    inviteId: invite.id,
+    uid: account.uid,
+    questId: invite.questId,
+    questTitle: invite.questTitle,
     completedAt: new Date().toISOString(),
   })
 }
