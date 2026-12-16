@@ -3,6 +3,7 @@ import {
   Check,
   ChevronRight,
   Download,
+  FileText,
   LogOut,
   Moon,
   Palette,
@@ -17,6 +18,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { JournalExportModal } from '../components/JournalExportModal'
 import { Modal } from '../components/Modal'
 import { PageHeader, SectionHeading } from '../components/PageHeader'
 import {
@@ -58,6 +60,7 @@ export function Profile() {
 
   const [editOpen, setEditOpen] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   const [name, setName] = useState(state.profile.name)
   const [avatarColor, setAvatarColor] = useState(state.profile.avatarColor)
   const [interestIds, setInterestIds] = useState<InterestId[]>(state.interests)
@@ -315,6 +318,23 @@ export function Profile() {
                 </button>
               </div>
 
+              <button
+                type="button"
+                className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-cream/45"
+                onClick={() => setExportOpen(true)}
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sage-soft text-forest">
+                  <FileText size={16} />
+                </span>
+                <span className="flex-1">
+                  <span className="block text-xs font-bold text-forest">Export journal</span>
+                  <span className="mt-0.5 block text-[10px] text-muted">
+                    Download or copy your completed quests and memories
+                  </span>
+                </span>
+                <ChevronRight size={15} className="text-forest/30" />
+              </button>
+
               {canInstall && !installed && (
                 <button
                   type="button"
@@ -470,6 +490,8 @@ export function Profile() {
           </button>
         </div>
       </Modal>
+
+      <JournalExportModal open={exportOpen} onClose={() => setExportOpen(false)} />
 
       <ConfirmDialog
         open={resetOpen}
