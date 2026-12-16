@@ -42,10 +42,24 @@ export interface Quest {
   createdAt?: string
 }
 
+export interface QuestStep {
+  id: string
+  text: string
+}
+
 export interface ActiveQuest {
   questId: string
   acceptedAt: string
   startedAt?: string
+  customSteps?: QuestStep[]
+  doneStepIds?: string[]
+}
+
+export interface SavedDiscoverFilter {
+  id: string
+  category: InterestId | 'all'
+  query: string
+  createdAt: string
 }
 
 export interface Completion {
@@ -82,6 +96,7 @@ export interface AppState {
   createdQuests: Quest[]
   skippedQuestIds: string[]
   achievements: Record<string, string>
+  savedDiscoverFilters: SavedDiscoverFilter[]
 }
 
 export interface CompletionInput {

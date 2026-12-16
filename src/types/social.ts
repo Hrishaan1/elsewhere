@@ -28,6 +28,23 @@ export interface FeedCompletion {
   completedAt: string
 }
 
+export type ReactionKind = 'spark' | 'heart' | 'fire' | 'same'
+
+export interface FeedReaction {
+  postId: string
+  uid: string
+  reaction: ReactionKind
+}
+
+export interface FeedComment {
+  postId: string
+  uid: string
+  name: string
+  avatarColor?: string
+  text: string
+  createdAt: string
+}
+
 export interface ChallengeInvite {
   id: string
   fromUid: string
@@ -37,8 +54,27 @@ export interface ChallengeInvite {
   questId: string
   questTitle: string
   message?: string
+  kind?: 'challenge' | 'duo'
   status: 'pending' | 'accepted' | 'declined'
   createdAt: string
+}
+
+export interface DuoProgress {
+  id: string
+  inviteId: string
+  uid: string
+  questId: string
+  questTitle: string
+  completedAt: string
+}
+
+export interface DuoBadge {
+  inviteId: string
+  questId: string
+  questTitle: string
+  partnerUid: string
+  partnerName: string
+  completedAt: string
 }
 
 export interface ChatMessage {
@@ -55,4 +91,5 @@ export interface ChatThread {
   participantNames: Record<string, string>
   lastMessage?: string
   lastMessageAt?: string
+  lastSenderUid?: string
 }
