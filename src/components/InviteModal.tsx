@@ -11,11 +11,14 @@ export function InviteModal({
   open,
   onClose,
   quest,
+  mode = 'challenge',
 }: {
   open: boolean
   onClose: () => void
   quest: { id: string; title: string } | null
+  mode?: 'challenge' | 'duo'
 }) {
+  const isDuo = mode === 'duo'
   const { people, followingIds, invite, configured, account } = useSocial()
   const { showToast } = useToast()
   const [selectedUid, setSelectedUid] = useState('')
@@ -45,8 +48,11 @@ export function InviteModal({
     setSending(true)
     setError('')
     try {
-      await invite(person, quest, message)
-      showToast(`Challenge sent to ${person.name.split(' ')[0]}.`, 'success')
+      await invite(person, quest, message, mode)
+      showToast(
+        `${isDuo ? 'Duo invite' : 'Challenge'} sent to ${person.name.split(' ')[0]}.`,
+        'success',
+      )
       onClose()
     } catch {
       setError('That invite could not be sent. Please try again.')
@@ -58,16 +64,31 @@ export function InviteModal({
   if (!quest) return null
 
   return (
-    <Modal open={open} onClose={onClose} label={`Invite someone to ${quest.title}`} className="sm:max-w-[520px]">
+    <Modal
+      open={open}
+      onClose={onClose}
+      label={isDuo ? `Invite a duo partner for ${quest.title}` : `Invite someone to ${quest.title}`}
+      className="sm:max-w-[520px]"
+    >
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
-        <p className="eyebrow mb-1.5">Pass it on</p>
+        <p className="eyebrow mb-1.5">{isDuo ? 'Do it together' : 'Pass it on'}</p>
         <h2 className="font-display text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] text-forest sm:text-[32px]">
-          Invite someone along
+          {isDuo ? 'Invite a duo partner' : 'Invite someone along'}
         </h2>
         <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
-          Pick a person from your circle to take on{' '}
-          <span className="font-semibold text-forest">{quest.title}</span> too. They will see it in
-          their invites.
+          {isDuo ? (
+            <>
+              Pick a person from your circle to take on{' '}
+              <span className="font-semibold text-forest">{quest.title}</span> with you. When you
+              both finish it, you both earn a duo badge.
+            </>
+          ) : (
+            <>
+              Pick a person from your circle to take on{' '}
+              <span className="font-semibold text-forest">{quest.title}</span> too. They will see
+              it in their invites.
+            </>
+          )}
         </p>
 
         {!account ? (
@@ -146,7 +167,7 @@ export function InviteModal({
           disabled={!selectedUid || sending || sorted.length === 0}
         >
           {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
-          {sending ? 'Sending...' : 'Send challenge'}
+          {sending ? 'Sending...' : isDuo ? 'Send duo invite' : 'Send challenge'}
         </button>
       </div>
     </Modal>
